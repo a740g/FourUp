@@ -212,6 +212,92 @@ FUNCTION FormatNodeCount$ (nodes AS _UNSIGNED _INTEGER64)
     END IF
 END FUNCTION
 
+' Adds a log entry to LogListBox, word-wrapping to its visible pixel width (reserving vertical scrollbar space).
+SUB AddLogLine (text AS STRING, contIndent AS STRING)
+    DIM AS LONG captionIndent, maxTextW, prevFont, spacePos, splitPos, textLen
+    DIM AS STRING effIndent, lineOut, remaining
+
+    IF LEN(text) = 0 THEN EXIT SUB
+
+    prevFont = _FONT
+    IF Control(LogListBox).Font > 0 THEN
+        _FONT Control(LogListBox).Font
+    ELSEIF Control(FourUp).Font > 0 THEN
+        _FONT Control(FourUp).Font
+    END IF
+
+    IF Control(LogListBox).HasBorder THEN
+        captionIndent = __UI_DefaultCaptionIndent + Control(LogListBox).BorderSize
+    ELSE
+        captionIndent = 0
+    END IF
+
+    ' Match __UI_DrawListBox left indent (captionIndent * 2) and reserve scrollbar + right margin.
+    maxTextW = Control(LogListBox).Width - captionIndent * 3 - __UI_ScrollbarWidth - 4
+    IF maxTextW < 40 THEN maxTextW = 40
+
+    effIndent = contIndent
+    IF LEN(effIndent) > 0 _ANDALSO __UI_PrintWidth(effIndent) >= maxTextW \ 2 THEN effIndent = ""
+
+    remaining = text
+    DO WHILE LEN(remaining) > 0
+        IF __UI_PrintWidth(remaining) <= maxTextW THEN
+            AddItem LogListBox, remaining
+            EXIT DO
+        END IF
+
+        textLen = LEN(remaining)
+        splitPos = 0
+        FOR spacePos = 1 TO textLen
+            IF MID$(remaining, spacePos, 1) = " " THEN
+                IF __UI_PrintWidth(LEFT$(remaining, spacePos - 1)) <= maxTextW THEN
+                    splitPos = spacePos
+                ELSE
+                    EXIT FOR
+                END IF
+            END IF
+        NEXT spacePos
+
+        ' Avoid breaking on leading indentation spaces when the first word itself overflows.
+        IF splitPos > 0 _ANDALSO LEN(_TRIM$(LEFT$(remaining, splitPos - 1))) = 0 THEN
+            splitPos = 0
+        END IF
+
+        IF splitPos > 0 THEN
+            lineOut = LEFT$(remaining, splitPos - 1)
+            remaining = LTRIM$(MID$(remaining, splitPos + 1))
+        ELSE
+            ' No space boundary fits: slice the longest character prefix that fits.
+            splitPos = 1
+            FOR spacePos = 2 TO textLen
+                IF __UI_PrintWidth(LEFT$(remaining, spacePos)) <= maxTextW THEN
+                    splitPos = spacePos
+                ELSE
+                    EXIT FOR
+                END IF
+            NEXT spacePos
+            lineOut = LEFT$(remaining, splitPos)
+            remaining = MID$(remaining, splitPos + 1)
+        END IF
+
+        AddItem LogListBox, lineOut
+        IF LEN(remaining) > 0 THEN remaining = effIndent + remaining
+    LOOP
+
+    IF prevFont > 0 THEN _FONT prevFont
+END SUB
+
+' Logs formatted AI search stats (score, nodes, and principal variation) wrapped to fit LogListBox.
+SUB LogSearchStats ()
+    SHARED Game_State AS Game
+
+    DIM pvText AS STRING
+
+    AddLogLine "  score=" + _TOSTR$(Game_GetLastScore(Game_State)) + " nodes=" + FormatNodeCount$(Game_GetLastNodes(Game_State)), "    "
+    pvText = Game_GetLastPV(Game_State)
+    IF LEN(pvText) > 0 THEN AddLogLine "  pv=[" + pvText + "]", "    "
+END SUB
+
 ' Strictly parses a non-negative base-10 integer (rejects empty strings, signs, decimals, trailing text, or overflow).
 FUNCTION ParseNonNegativeInt (text AS STRING, result AS LONG) AS _BYTE
     CONST ASC_ZERO& = ASC("0")
@@ -950,7 +1036,7 @@ SUB UpdateUI
     Caption(ComputerTimeLB) = FormatClock$(ComputerTimeMs)
 
     engineLog = Game_GetEngineLog(Game_State)
-    IF LEN(engineLog) > 0 _ANDALSO ShowSearchStats THEN AddItem LogListBox, engineLog
+    IF LEN(engineLog) > 0 _ANDALSO ShowSearchStats THEN AddLogLine engineLog, "  "
 END SUB
 
 ' Exits the game after checking with the user.
@@ -1003,12 +1089,8 @@ SUB PerformComputerMove
 
     targetRow = GetTopRow(aiMove)
     Caption(ComputerLastMoveLB) = _TOSTR$(aiMove + 1)
-    AddItem LogListBox, "AI: col " + _TOSTR$(aiMove + 1)
-    IF ShowSearchStats THEN
-        statLine = "  score=" + _TOSTR$(Game_GetLastScore(Game_State)) + " nodes=" + FormatNodeCount$(Game_GetLastNodes(Game_State))
-        IF LEN(Game_GetLastPV(Game_State)) > 0 THEN statLine = statLine + " pv=[" + Game_GetLastPV(Game_State) + "]"
-        AddItem LogListBox, statLine
-    END IF
+    AddLogLine "AI: col " + _TOSTR$(aiMove + 1), "  "
+    IF ShowSearchStats THEN LogSearchStats
     ' Clear raw engine log so it does not duplicate the formatted move line.
     statLine = Game_GetEngineLog(Game_State)
 
@@ -1078,7 +1160,7 @@ SUB StartFreshGame
     ELSE
         startMsg = "New game (" + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + ", depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State)) + ")"
     END IF
-    AddItem LogListBox, startMsg
+    AddLogLine startMsg, "  "
     UpdateUI
 
     IF NOT TwoPlayerMode _ANDALSO ComputerGoesFirst THEN PerformComputerMove
@@ -1120,7 +1202,7 @@ SUB OnDifficultyChange (newDepth AS LONG)
 
     Game_SetSolverMaxDepth Game_State, newDepth
     discardLog = Game_GetEngineLog(Game_State)
-    AddItem LogListBox, "Difficulty set to depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State))
+    AddLogLine "Difficulty set to depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State)), "  "
     UpdateDifficultyMenu
     UpdateStatusCaptions
     SaveSettings
@@ -1482,10 +1564,8 @@ SUB __UI_Click (id AS LONG)
                 IF colIdx <> GAME_INVALID_MOVE THEN
                     HintColumn = colIdx
                     BoardDirty = _TRUE
-                    AddItem LogListBox, "Hint: col " + _TOSTR$(colIdx + 1)
-                    IF ShowSearchStats THEN
-                        AddItem LogListBox, "  score=" + _TOSTR$(Game_GetLastScore(Game_State)) + " nodes=" + FormatNodeCount$(Game_GetLastNodes(Game_State))
-                    END IF
+                    AddLogLine "Hint: col " + _TOSTR$(colIdx + 1), "  "
+                    IF ShowSearchStats THEN LogSearchStats
                 END IF
                 UpdateUI
             END IF
