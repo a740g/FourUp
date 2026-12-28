@@ -716,6 +716,31 @@ SUB UpdateFirstMoveMenu
     Control(FirstMoveComputer).Value = ComputerGoesFirst
 END SUB
 
+' Configures radio-bullet styling on mutually exclusive menu items at runtime so the InForm-PE designer can safely re-save FourUp.frm.
+SUB InitMenuBullets
+    Control(ModeHumanVsAI).BulletStyle = __UI_Bullet%%
+    Control(ModeTwoPlayers).BulletStyle = __UI_Bullet%%
+
+    Control(DiffEasy).BulletStyle = __UI_Bullet%%
+    Control(DiffMedium).BulletStyle = __UI_Bullet%%
+    Control(DiffHard).BulletStyle = __UI_Bullet%%
+    Control(DiffExpert).BulletStyle = __UI_Bullet%%
+    Control(DiffMaster).BulletStyle = __UI_Bullet%%
+
+    Control(BoardSize5x4).BulletStyle = __UI_Bullet%%
+    Control(BoardSize6x5).BulletStyle = __UI_Bullet%%
+    Control(BoardSize7x6).BulletStyle = __UI_Bullet%%
+    Control(BoardSize8x7).BulletStyle = __UI_Bullet%%
+    Control(BoardSize9x6).BulletStyle = __UI_Bullet%%
+
+    Control(FirstMovePlayer).BulletStyle = __UI_Bullet%%
+    Control(FirstMoveComputer).BulletStyle = __UI_Bullet%%
+
+    Control(ThemeLight).BulletStyle = __UI_Bullet%%
+    Control(ThemeDark).BulletStyle = __UI_Bullet%%
+    Control(ThemeXP).BulletStyle = __UI_Bullet%%
+END SUB
+
 ' Updates the bulleted checkmark in the Game -> Theme submenu.
 SUB UpdateThemeMenu
     Control(ThemeLight).Value = (ThemeName = "light")
@@ -1422,7 +1447,7 @@ SUB __UI_BeforeInit
     BoardDirty = _TRUE
 
     LoadSettings initWidth, initHeight, initDepth
-    SetTheme ThemeName
+    IF ThemeName <> GetTheme$ THEN SetTheme ThemeName
 
     IF TwoPlayerMode THEN
         HumanPlayer = GAME_PLAYER_O
@@ -1446,6 +1471,7 @@ SUB __UI_BeforeInit
 END SUB
 
 SUB __UI_OnLoad
+    InitMenuBullets
     Control(HelpMenuShowSearchStats).Value = ShowSearchStats
     UpdateModeMenu
     UpdateBoardSizeMenu

@@ -12,7 +12,7 @@ SUB __UI_LoadForm
     __UI_RegisterResult = 0
     SetTheme "light"
     SetCaption __UI_NewID, "Four Up"
-    Control(__UI_NewID).Font = SetFont("segoeui.ttf", 12)
+    Control(__UI_NewID).Font = SetFont("segoeui.ttf?arial.ttf?Arial.ttf?Helvetica.ttc?Geneva.ttf?truetype/liberation/LiberationSans-Regular.ttf?TTF/arial.ttf?InForm/resources/NotoMono-Regular.ttf?cour.ttf?Courier.ttc", 12)
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).CanResize = True
 
