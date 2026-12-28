@@ -51,13 +51,49 @@ SUB __UI_LoadForm
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuDifficulty", 106, 20, 0, 24, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&Difficulty..."
+    SetCaption __UI_NewID, "&Difficulty"
+    Control(__UI_NewID).HasBorder = False
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "DiffEasy", 120, 20, 0, 4, __UI_GetID("GameMenuDifficulty"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "Easy (Depth 2)"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "DiffMedium", 120, 20, 0, 24, __UI_GetID("GameMenuDifficulty"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "Medium (Depth 4)"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "DiffHard", 120, 20, 0, 44, __UI_GetID("GameMenuDifficulty"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "Hard (Depth 6)"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+    Control(__UI_NewID).Value = True
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "DiffExpert", 120, 20, 0, 64, __UI_GetID("GameMenuDifficulty"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "Expert (Depth 8)"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "DiffMaster", 120, 20, 0, 84, __UI_GetID("GameMenuDifficulty"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "Master (Depth 10)-"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "DiffCustom", 120, 20, 0, 108, __UI_GetID("GameMenuDifficulty"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Custom..."
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("F3", __UI_NewID)
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuBoardSize", 106, 20, 0, 44, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&Board Size-"
+    SetCaption __UI_NewID, "&Board Size"
     Control(__UI_NewID).HasBorder = False
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "BoardSize5x4", 120, 20, 0, 4, __UI_GetID("GameMenuBoardSize"))
@@ -96,13 +132,36 @@ SUB __UI_LoadForm
     SetCaption __UI_NewID, "&Custom..."
     Control(__UI_NewID).HasBorder = False
 
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuUndo", 78, 20, 0, 71, __UI_GetID("GameMenu"))
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuFirstMove", 106, 20, 0, 64, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&Undo-"
+    SetCaption __UI_NewID, "&First Move-"
+    Control(__UI_NewID).HasBorder = False
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "FirstMovePlayer", 120, 20, 0, 4, __UI_GetID("GameMenuFirstMove"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Player"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+    Control(__UI_NewID).Value = True
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "FirstMoveComputer", 120, 20, 0, 24, __UI_GetID("GameMenuFirstMove"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Computer"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuUndo", 78, 20, 0, 91, __UI_GetID("GameMenu"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Undo"
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("Ctrl+Z", __UI_NewID)
 
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuExit", 63, 20, 0, 98, __UI_GetID("GameMenu"))
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuResetScores", 106, 20, 0, 111, __UI_GetID("GameMenu"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Reset Scores-"
+    Control(__UI_NewID).HasBorder = False
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuExit", 63, 20, 0, 138, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
     SetCaption __UI_NewID, "E&xit"
     Control(__UI_NewID).HasBorder = False
@@ -113,15 +172,15 @@ SUB __UI_LoadForm
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("F1", __UI_NewID)
 
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "HelpMenuShowAIThinking", 136, 20, 0, 24, __UI_GetID("HelpMenu"))
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "HelpMenuShowSearchStats", 136, 20, 0, 24, __UI_GetID("HelpMenu"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&Show AI Thinking"
+    SetCaption __UI_NewID, "&Show Search Stats"
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("F4", __UI_NewID)
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "HelpMenuGiveMeAHint", 138, 20, 0, 44, __UI_GetID("HelpMenu"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&Give Me A Hint...-"
+    SetCaption __UI_NewID, "&Give Me A Hint-"
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("Shift+F1", __UI_NewID)
 
@@ -183,10 +242,10 @@ SUB __UI_LoadForm
 
     __UI_NewID = __UI_NewControl(__UI_Type_ListBox, "LogListBox", 221, 118, 300, 208, 0)
     __UI_RegisterResult = 0
-    Control(__UI_NewID).ForeColor = _RGB32(0, 255, 0)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 0)
-    Control(__UI_NewID).SelectedForeColor = _RGB32(0, 255, 0)
-    Control(__UI_NewID).SelectedBackColor = _RGB32(0, 0, 0)
+    Control(__UI_NewID).ForeColor = _RGB32(210, 222, 240)
+    Control(__UI_NewID).BackColor = _RGB32(22, 28, 40)
+    Control(__UI_NewID).SelectedForeColor = _RGB32(255, 255, 255)
+    Control(__UI_NewID).SelectedBackColor = _RGB32(42, 62, 96)
     Control(__UI_NewID).HasBorder = True
     Control(__UI_NewID).CanHaveFocus = True
     Control(__UI_NewID).BorderSize = 1
@@ -194,42 +253,42 @@ SUB __UI_LoadForm
 
     __UI_NewID = __UI_NewControl(__UI_Type_Label, "PlayerScoreLB", 61, 21, 106, 10, __UI_GetID("PlayerO"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "PlayerScore"
+    SetCaption __UI_NewID, "0"
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).VAlign = __UI_Middle
     Control(__UI_NewID).AutoSize = True
 
     __UI_NewID = __UI_NewControl(__UI_Type_Label, "PlayerLastMoveLB", 83, 21, 106, 32, __UI_GetID("PlayerO"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "PlayerLastMove"
+    SetCaption __UI_NewID, "0"
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).VAlign = __UI_Middle
     Control(__UI_NewID).AutoSize = True
 
     __UI_NewID = __UI_NewControl(__UI_Type_Label, "PlayerTimeLB", 57, 21, 106, 54, __UI_GetID("PlayerO"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "PlayerTime"
+    SetCaption __UI_NewID, "00:00:00"
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).VAlign = __UI_Middle
     Control(__UI_NewID).AutoSize = True
 
     __UI_NewID = __UI_NewControl(__UI_Type_Label, "ComputerScoreLB", 81, 21, 106, 11, __UI_GetID("ComputerX"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "ComputerScore"
+    SetCaption __UI_NewID, "0"
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).VAlign = __UI_Middle
     Control(__UI_NewID).AutoSize = True
 
     __UI_NewID = __UI_NewControl(__UI_Type_Label, "ComputerLastMoveLB", 103, 21, 106, 31, __UI_GetID("ComputerX"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "ComputerLastMove"
+    SetCaption __UI_NewID, "0"
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).VAlign = __UI_Middle
     Control(__UI_NewID).AutoSize = True
 
     __UI_NewID = __UI_NewControl(__UI_Type_Label, "ComputerTimeLB", 77, 21, 106, 51, __UI_GetID("ComputerX"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "ComputerTime"
+    SetCaption __UI_NewID, "00:00:00"
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).VAlign = __UI_Middle
     Control(__UI_NewID).AutoSize = True
@@ -245,6 +304,12 @@ SUB __UI_AssignIDs
     ComputerX = __UI_GetID("ComputerX")
     GameMenuNew = __UI_GetID("GameMenuNew")
     GameMenuDifficulty = __UI_GetID("GameMenuDifficulty")
+    DiffEasy = __UI_GetID("DiffEasy")
+    DiffMedium = __UI_GetID("DiffMedium")
+    DiffHard = __UI_GetID("DiffHard")
+    DiffExpert = __UI_GetID("DiffExpert")
+    DiffMaster = __UI_GetID("DiffMaster")
+    DiffCustom = __UI_GetID("DiffCustom")
     GameMenuBoardSize = __UI_GetID("GameMenuBoardSize")
     BoardSize5x4 = __UI_GetID("BoardSize5x4")
     BoardSize6x5 = __UI_GetID("BoardSize6x5")
@@ -252,10 +317,14 @@ SUB __UI_AssignIDs
     BoardSize8x7 = __UI_GetID("BoardSize8x7")
     BoardSize9x6 = __UI_GetID("BoardSize9x6")
     BoardSizeCustom = __UI_GetID("BoardSizeCustom")
+    GameMenuFirstMove = __UI_GetID("GameMenuFirstMove")
+    FirstMovePlayer = __UI_GetID("FirstMovePlayer")
+    FirstMoveComputer = __UI_GetID("FirstMoveComputer")
     GameMenuUndo = __UI_GetID("GameMenuUndo")
+    GameMenuResetScores = __UI_GetID("GameMenuResetScores")
     GameMenuExit = __UI_GetID("GameMenuExit")
     HelpMenuHowTo = __UI_GetID("HelpMenuHowTo")
-    HelpMenuShowAIThinking = __UI_GetID("HelpMenuShowAIThinking")
+    HelpMenuShowSearchStats = __UI_GetID("HelpMenuShowSearchStats")
     HelpMenuGiveMeAHint = __UI_GetID("HelpMenuGiveMeAHint")
     HelpMenuAboutFourUp = __UI_GetID("HelpMenuAboutFourUp")
     BoardPB = __UI_GetID("BoardPB")

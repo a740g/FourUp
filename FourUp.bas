@@ -22,6 +22,7 @@ $VERSIONINFO:Comments='https://github.com/a740g'
 $VERSIONINFO:FILEVERSION#=8,0,2,0
 $VERSIONINFO:PRODUCTVERSION#=8,0,2,0
 
+CONST APP_VERSION = "8.0.2"
 CONST BOARD_MIN_WIDTH& = 4&
 CONST BOARD_MAX_WIDTH& = 16&
 CONST BOARD_MIN_HEIGHT& = 4&
@@ -47,6 +48,12 @@ DIM SHARED PlayerO AS LONG
 DIM SHARED ComputerX AS LONG
 DIM SHARED GameMenuNew AS LONG
 DIM SHARED GameMenuDifficulty AS LONG
+DIM SHARED DiffEasy AS LONG
+DIM SHARED DiffMedium AS LONG
+DIM SHARED DiffHard AS LONG
+DIM SHARED DiffExpert AS LONG
+DIM SHARED DiffMaster AS LONG
+DIM SHARED DiffCustom AS LONG
 DIM SHARED GameMenuBoardSize AS LONG
 DIM SHARED BoardSize5x4 AS LONG
 DIM SHARED BoardSize6x5 AS LONG
@@ -54,10 +61,14 @@ DIM SHARED BoardSize7x6 AS LONG
 DIM SHARED BoardSize8x7 AS LONG
 DIM SHARED BoardSize9x6 AS LONG
 DIM SHARED BoardSizeCustom AS LONG
+DIM SHARED GameMenuFirstMove AS LONG
+DIM SHARED FirstMovePlayer AS LONG
+DIM SHARED FirstMoveComputer AS LONG
 DIM SHARED GameMenuUndo AS LONG
+DIM SHARED GameMenuResetScores AS LONG
 DIM SHARED GameMenuExit AS LONG
 DIM SHARED HelpMenuHowTo AS LONG
-DIM SHARED HelpMenuShowAIThinking AS LONG
+DIM SHARED HelpMenuShowSearchStats AS LONG
 DIM SHARED HelpMenuGiveMeAHint AS LONG
 DIM SHARED HelpMenuAboutFourUp AS LONG
 DIM SHARED BoardPB AS LONG
@@ -76,9 +87,16 @@ DIM SHARED ComputerLastMoveLB AS LONG
 DIM SHARED ComputerTimeLB AS LONG
 
 ': Global variables: ---------------------------------------------------------------
-DIM SHARED AS SINGLE PlayerTime, ComputerTime ' these keep track of the time
-DIM SHARED GameBusy AS _BYTE ' all UI input and AI play will be disabled if this is true
-DIM SHARED HoverColumn AS LONG ' currently hovered board column, or GAME_INVALID_MOVE
+DIM SHARED AS SINGLE PlayerTime, ComputerTime
+DIM SHARED AS LONG PlayerScore, ComputerScore
+DIM SHARED AS LONG HoverColumn, HintColumn
+DIM SHARED AS _UNSIGNED _BYTE HumanPlayer, ComputerPlayer
+DIM SHARED AS _BYTE GameBusy, ComputerGoesFirst, ShowSearchStats
+DIM SHARED AS _BYTE BoardDirty, PrevBusy, PrevGameOver
+DIM SHARED AS LONG PrevHoverColumn, PrevHintColumn, PrevMoveCount, PrevCanvasW, PrevCanvasH
+DIM SHARED AS _BYTE AnimActive
+DIM SHARED AS LONG AnimCol, AnimRow, AnimPixelY
+DIM SHARED AnimPlayer AS _UNSIGNED _BYTE
 
 ': External modules: ---------------------------------------------------------------
 '$INCLUDE:'./InForm/InFormCommon.bi'
@@ -91,10 +109,7 @@ DIM SHARED HoverColumn AS LONG ' currently hovered board column, or GAME_INVALID
 DIM Game_State AS Game
 
 ': Custom procedures: --------------------------------------------------------------
-' Draws a filled circle
-' cx, cy - circle center x, y
-' r - circle radius
-' c - color
+' Draws a filled circle centered at (cx, cy) with radius r and color c.
 SUB DrawFilledCircle (cx AS LONG, cy AS LONG, r AS LONG, c AS _UNSIGNED LONG)
     $CHECKING:OFF
 
@@ -103,13 +118,11 @@ SUB DrawFilledCircle (cx AS LONG, cy AS LONG, r AS LONG, c AS _UNSIGNED LONG)
         EXIT SUB
     END IF
 
-    DIM AS LONG r2, x, y, dx, dy
+    DIM AS LONG r2, x, dx, dy
     r2 = r * r
 
-    ' Vertical center line
     LINE (cx, cy - r)-(cx, cy + r), c
 
-    ' Draw symmetric vertical strips
     FOR x = 1 TO r
         dx = x * x
         dy = INT(SQR(r2 - dx))
@@ -119,6 +132,57 @@ SUB DrawFilledCircle (cx AS LONG, cy AS LONG, r AS LONG, c AS _UNSIGNED LONG)
 
     $CHECKING:ON
 END SUB
+
+' Draws a recessed empty board slot for a tactile Connect 4 look.
+SUB DrawRecessedSlot (cx AS LONG, cy AS LONG, r AS LONG, holeColor AS _UNSIGNED LONG, rimColor AS _UNSIGNED LONG, lipColor AS _UNSIGNED LONG)
+    DrawFilledCircle cx, cy, r, holeColor
+    IF r >= 6 THEN
+        CIRCLE (cx, cy), r, rimColor
+        CIRCLE (cx, cy + 1), r - 1, lipColor, , , 0.9
+    END IF
+END SUB
+
+' Draws a shaded, beveled game disc with a subtle top-left specular highlight.
+SUB DrawBeveledDisc (cx AS LONG, cy AS LONG, r AS LONG, bodyColor AS _UNSIGNED LONG, rimColor AS _UNSIGNED LONG, hiColor AS _UNSIGNED LONG)
+    DIM AS LONG hiOff, hiR
+
+    DrawFilledCircle cx, cy, r, rimColor
+    IF r >= 4 THEN
+        DrawFilledCircle cx, cy, r - 1, bodyColor
+    ELSE
+        DrawFilledCircle cx, cy, r, bodyColor
+    END IF
+
+    IF r >= 6 THEN
+        hiOff = r \ 3
+        hiR = r \ 4
+        IF hiR < 1 THEN hiR = 1
+        DrawFilledCircle cx - hiOff, cy - hiOff, hiR, hiColor
+    END IF
+END SUB
+
+' Formats elapsed seconds cleanly as HH:MM:SS without floating-point MOD rounding bugs.
+FUNCTION FormatClock$ (elapsed AS SINGLE)
+    DIM AS LONG hours, mins, secs, totalSec
+
+    totalSec = INT(elapsed)
+    IF totalSec < 0 THEN totalSec = 0
+    hours = totalSec \ 3600
+    mins = (totalSec \ 60) MOD 60
+    secs = totalSec MOD 60
+    FormatClock$ = RIGHT$("0" + _TOSTR$(hours), 2) + ":" + RIGHT$("0" + _TOSTR$(mins), 2) + ":" + RIGHT$("0" + _TOSTR$(secs), 2)
+END FUNCTION
+
+' Formats large node counts compactly for the narrow log pane (e.g., 16.4k, 1.2M).
+FUNCTION FormatNodeCount$ (nodes AS _UNSIGNED _INTEGER64)
+    IF nodes >= 1000000 THEN
+        FormatNodeCount$ = _TOSTR$(INT(nodes / 100000) / 10) + "M"
+    ELSEIF nodes >= 1000 THEN
+        FormatNodeCount$ = _TOSTR$(INT(nodes / 100) / 10) + "k"
+    ELSE
+        FormatNodeCount$ = _TOSTR$(nodes)
+    END IF
+END FUNCTION
 
 ' Strictly parses a positive base-10 integer (rejects empty strings, signs, decimals, trailing text, or overflow).
 FUNCTION ParsePositiveInt (text AS STRING, result AS LONG) AS _BYTE
@@ -153,12 +217,14 @@ SUB EnsureBoardCanvas
 
     IF Control(BoardPB).HelperCanvas >= -1 THEN
         LoadImage Control(BoardPB), ""
+        BoardDirty = _TRUE
     ELSEIF _WIDTH(Control(BoardPB).HelperCanvas) <> canvasW _ORELSE _HEIGHT(Control(BoardPB).HelperCanvas) <> canvasH THEN
         LoadImage Control(BoardPB), ""
+        BoardDirty = _TRUE
     END IF
 END SUB
 
-' Computes board drawing geometry shared by rendering, hover preview, and click hit-testing.
+' Computes board drawing geometry shared by rendering, animation, hover preview, and click hit-testing.
 SUB ComputeBoardLayout (boardW AS LONG, boardH AS LONG, canvasW AS LONG, canvasH AS LONG, originX AS LONG, originY AS LONG, cellSize AS LONG, headerH AS LONG)
     DIM AS LONG availW, availH, gridH, gridW, maxCellH, maxCellW
 
@@ -209,6 +275,59 @@ FUNCTION GetColumnFromMouse () AS LONG
     IF colIdx >= 0 _ANDALSO colIdx < boardW THEN GetColumnFromMouse = colIdx
 END FUNCTION
 
+' Finds the column and row of the most recently dropped disc, or -1 if no moves exist.
+SUB GetLastMovePosition (lastCol AS LONG, lastRow AS LONG)
+    SHARED Game_State AS Game
+
+    DIM AS LONG moveCount, row
+
+    lastCol = GAME_INVALID_MOVE
+    lastRow = -1
+
+    moveCount = Game_GetMoveCount(Game_State)
+    IF moveCount <= 0 THEN EXIT SUB
+
+    lastCol = Game_GetMoveAt(Game_State, moveCount - 1)
+    IF lastCol = GAME_INVALID_MOVE THEN EXIT SUB
+
+    FOR row = Game_GetBoardHeight(Game_State) - 1 TO 0 STEP -1
+        IF Game_GetCell(Game_State, lastCol, row) <> GAME_PLAYER_NONE THEN
+            lastRow = row
+            EXIT SUB
+        END IF
+    NEXT row
+END SUB
+
+' Refreshes the player and computer Last Move labels from move history (useful after Undo/Reset).
+SUB UpdateLastMoveLabels
+    SHARED Game_State AS Game
+
+    DIM AS LONG aiLast, humanLast, i, moveCol, moveCount
+    DIM movePlayer AS _UNSIGNED _BYTE
+
+    humanLast = 0
+    aiLast = 0
+    moveCount = Game_GetMoveCount(Game_State)
+
+    FOR i = 0 TO moveCount - 1
+        moveCol = Game_GetMoveAt(Game_State, i)
+        IF (i AND 1) = 0 THEN
+            movePlayer = GAME_PLAYER_O
+        ELSE
+            movePlayer = GAME_PLAYER_X
+        END IF
+
+        IF movePlayer = HumanPlayer THEN
+            humanLast = moveCol + 1
+        ELSE
+            aiLast = moveCol + 1
+        END IF
+    NEXT i
+
+    Caption(PlayerLastMoveLB) = _TOSTR$(humanLast)
+    Caption(ComputerLastMoveLB) = _TOSTR$(aiLast)
+END SUB
+
 ' Lays out Frame1, BoardPB, and the side panel controls to fit the current window size.
 SUB LayoutUI
     DIM AS LONG formH, formW, frameH, frameW, logH, logTop, sideX
@@ -251,6 +370,7 @@ SUB LayoutUI
     Control(LogListBox).Height = logH
 
     EnsureBoardCanvas
+    BoardDirty = _TRUE
 
     Control(Frame1).Redraw = True
     Control(BoardPB).Redraw = True
@@ -329,23 +449,129 @@ SUB UpdateBoardSizeMenu
     IF NOT matchedPreset THEN Control(BoardSizeCustom).Value = True
 END SUB
 
+' Updates the bulleted checkmark in the Game -> Difficulty submenu.
+SUB UpdateDifficultyMenu
+    SHARED Game_State AS Game
+
+    DIM depth AS LONG
+    DIM matchedPreset AS _BYTE
+
+    depth = Game_GetSolverMaxDepth(Game_State)
+
+    Control(DiffEasy).Value = False
+    Control(DiffMedium).Value = False
+    Control(DiffHard).Value = False
+    Control(DiffExpert).Value = False
+    Control(DiffMaster).Value = False
+    Control(DiffCustom).Value = False
+
+    SELECT CASE depth
+        CASE 2
+            Control(DiffEasy).Value = True
+            matchedPreset = _TRUE
+        CASE 4
+            Control(DiffMedium).Value = True
+            matchedPreset = _TRUE
+        CASE 6
+            Control(DiffHard).Value = True
+            matchedPreset = _TRUE
+        CASE 8
+            Control(DiffExpert).Value = True
+            matchedPreset = _TRUE
+        CASE 10
+            Control(DiffMaster).Value = True
+            matchedPreset = _TRUE
+    END SELECT
+
+    IF NOT matchedPreset THEN Control(DiffCustom).Value = True
+END SUB
+
+' Updates the bulleted checkmark in the Game -> First Move submenu.
+SUB UpdateFirstMoveMenu
+    Control(FirstMovePlayer).Value = NOT ComputerGoesFirst
+    Control(FirstMoveComputer).Value = ComputerGoesFirst
+END SUB
+
+' Enables or disables menu actions based on current game state.
+SUB UpdateMenuStates
+    SHARED Game_State AS Game
+
+    DIM minUndoMoves AS LONG
+
+    IF HumanPlayer = GAME_PLAYER_O THEN
+        minUndoMoves = 2
+    ELSE
+        minUndoMoves = 3
+    END IF
+
+    Control(GameMenuNew).Disabled = GameBusy
+    Control(GameMenuDifficulty).Disabled = GameBusy
+    Control(GameMenuBoardSize).Disabled = GameBusy
+    Control(GameMenuFirstMove).Disabled = GameBusy
+    Control(GameMenuUndo).Disabled = GameBusy _ORELSE Game_GetPlayer(Game_State) <> HumanPlayer _ORELSE Game_GetMoveCount(Game_State) < minUndoMoves
+    Control(GameMenuResetScores).Disabled = GameBusy _ORELSE (PlayerScore = 0 _ANDALSO ComputerScore = 0)
+    Control(HelpMenuGiveMeAHint).Disabled = GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE Game_GetPlayer(Game_State) <> HumanPlayer
+END SUB
+
+' Updates the window title and Player/Computer card headers to reflect current setup and turn state.
+SUB UpdateStatusCaptions
+    SHARED Game_State AS Game
+
+    DIM winner AS _UNSIGNED _BYTE
+    DIM AS STRING titleText, humanCap, aiCap
+
+    titleText = "Four Up - " + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + " | Depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State))
+    IF Caption(FourUp) <> titleText THEN SetCaption FourUp, titleText
+
+    humanCap = "Player (Red)"
+    aiCap = "Computer (Yellow)"
+
+    winner = Game_GetWinner(Game_State)
+    IF winner = HumanPlayer THEN
+        humanCap = humanCap + " [Winner!]"
+    ELSEIF winner = ComputerPlayer THEN
+        aiCap = aiCap + " [Winner!]"
+    ELSEIF Game_IsBoardFull(Game_State) THEN
+        humanCap = humanCap + " [Draw]"
+        aiCap = aiCap + " [Draw]"
+    ELSEIF GameBusy _ORELSE Game_GetPlayer(Game_State) = ComputerPlayer THEN
+        aiCap = aiCap + " [Thinking...]"
+    ELSE
+        humanCap = humanCap + " [Your Turn]"
+    END IF
+
+    IF Caption(PlayerO) <> humanCap THEN SetCaption PlayerO, humanCap
+    IF Caption(ComputerX) <> aiCap THEN SetCaption ComputerX, aiCap
+END SUB
+
 ' Draws the entire dynamic game board onto BoardPB.
 SUB DrawGameBoard
     CONST COLOR_BG~& = _RGB32(28, 36, 52)
     CONST COLOR_BOARD~& = _RGB32(0, 68, 180)
     CONST COLOR_BOARD_BORDER~& = _RGB32(0, 40, 120)
-    CONST COLOR_BOARD_HOVER~& = _RGB32(26, 98, 210)
+    CONST COLOR_BOARD_HOVER~& = _RGB32(24, 98, 212)
+    CONST COLOR_BOARD_HINT~& = _RGB32(16, 118, 122)
+    CONST COLOR_HINT_ACCENT~& = _RGB32(64, 232, 200)
     CONST COLOR_EMPTY_SLOT~& = _RGB32(18, 24, 38)
-    CONST COLOR_PLAYER_O~& = _RGB32(224, 48, 48)
-    CONST COLOR_PLAYER_X~& = _RGB32(244, 206, 40)
-    CONST COLOR_WIN_RING_O~& = _RGB32(255, 255, 255)
-    CONST COLOR_WIN_RING_X~& = _RGB32(0, 0, 0)
+    CONST COLOR_EMPTY_RIM~& = _RGB32(0, 46, 130)
+    CONST COLOR_EMPTY_LIP~& = _RGB32(30, 88, 190)
+    CONST COLOR_HUMAN_BODY~& = _RGB32(224, 48, 48)
+    CONST COLOR_HUMAN_RIM~& = _RGB32(150, 22, 22)
+    CONST COLOR_HUMAN_HI~& = _RGB32(255, 148, 148)
+    CONST COLOR_AI_BODY~& = _RGB32(242, 200, 32)
+    CONST COLOR_AI_RIM~& = _RGB32(174, 132, 12)
+    CONST COLOR_AI_HI~& = _RGB32(255, 242, 168)
+    CONST COLOR_WIN_RING_HUMAN~& = _RGB32(255, 255, 255)
+    CONST COLOR_WIN_RING_AI~& = _RGB32(32, 24, 8)
+    CONST COLOR_LAST_DOT_HUMAN~& = _RGB32(255, 255, 255)
+    CONST COLOR_LAST_DOT_AI~& = _RGB32(48, 36, 8)
     CONST COLOR_COL_LABEL~& = _RGB32(210, 222, 240)
 
     SHARED Game_State AS Game
 
-    DIM AS LONG boardH, boardW, canvasH, canvasW, cellSize, col, colX, cx, cy, gridH, gridW, headerH, labelW, originX, originY, previewR, radius, ringIdx, ringR, row, thickness
-    DIM cellVal AS _UNSIGNED _BYTE
+    DIM AS LONG boardH, boardW, canvasH, canvasW, cellSize, col, colX, cx, cy, gridH, gridW, headerH, labelW, lastCol, lastRow, originX, originY, previewR, radius, ringIdx, ringR, row, thickness, dotR
+    DIM AS _UNSIGNED _BYTE basePlayer, cellVal
+    DIM AS _BYTE isWinCell
     DIM labelText AS STRING
 
     EnsureBoardCanvas
@@ -362,6 +588,8 @@ SUB DrawGameBoard
     radius = (cellSize - 4) \ 2
     IF radius < 2 THEN radius = 2
 
+    GetLastMovePosition lastCol, lastRow
+
     BeginDraw BoardPB
     CLS , COLOR_BG
 
@@ -369,29 +597,58 @@ SUB DrawGameBoard
     LINE (originX - 1, originY - 1)-(originX + gridW, originY + gridH), COLOR_BOARD_BORDER, BF
     LINE (originX, originY)-(originX + gridW - 1, originY + gridH - 1), COLOR_BOARD, BF
 
+    ' Highlight hinted column (persists until player moves, undoes, or resets)
+    IF HintColumn >= 0 _ANDALSO HintColumn < boardW _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer THEN
+        colX = originX + HintColumn * cellSize
+        LINE (colX, originY)-(colX + cellSize - 1, originY + gridH - 1), COLOR_BOARD_HINT, BF
+        LINE (colX, originY)-(colX + cellSize - 1, originY + gridH - 1), COLOR_HINT_ACCENT, B
+        cx = colX + cellSize \ 2
+        cy = originY - 5
+        LINE (cx - 5, cy - 5)-(cx + 5, cy - 5), COLOR_HINT_ACCENT
+        LINE (cx - 5, cy - 5)-(cx, cy), COLOR_HINT_ACCENT
+        LINE (cx + 5, cy - 5)-(cx, cy), COLOR_HINT_ACCENT
+    END IF
+
     ' Highlight hovered valid column and draw floating preview disc in header strip
-    IF HoverColumn >= 0 _ANDALSO HoverColumn < boardW _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = GAME_PLAYER_O THEN
+    IF NOT AnimActive _ANDALSO HoverColumn >= 0 _ANDALSO HoverColumn < boardW _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer THEN
         colX = originX + HoverColumn * cellSize
-        LINE (colX, originY)-(colX + cellSize - 1, originY + gridH - 1), COLOR_BOARD_HOVER, BF
+        IF HoverColumn <> HintColumn THEN
+            LINE (colX, originY)-(colX + cellSize - 1, originY + gridH - 1), COLOR_BOARD_HOVER, BF
+        END IF
         previewR = radius
         IF previewR > (headerH - 4) \ 2 THEN previewR = (headerH - 4) \ 2
-        DrawFilledCircle colX + cellSize \ 2, originY \ 2, previewR, COLOR_PLAYER_O
+        DrawBeveledDisc colX + cellSize \ 2, originY \ 2, previewR, COLOR_HUMAN_BODY, COLOR_HUMAN_RIM, COLOR_HUMAN_HI
     END IF
 
     ' Draw column number hints in header strip when columns are wide enough
     IF cellSize >= 18 THEN
         _FONT Control(BoardPB).Font
         _PRINTMODE _KEEPBACKGROUND
-        COLOR COLOR_COL_LABEL
         FOR col = 0 TO boardW - 1
-            IF col <> HoverColumn _ORELSE GameBusy _ORELSE Game_IsGameOver(Game_State) THEN
+            IF AnimActive _ORELSE col <> HoverColumn _ORELSE GameBusy _ORELSE Game_IsGameOver(Game_State) THEN
+                IF col = HintColumn _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) THEN
+                    COLOR COLOR_HINT_ACCENT
+                    cy = (originY - _FONTHEIGHT) \ 2 - 3
+                ELSE
+                    COLOR COLOR_COL_LABEL
+                    cy = (originY - _FONTHEIGHT) \ 2
+                END IF
                 labelText = _TOSTR$(col + 1)
                 labelW = _PRINTWIDTH(labelText)
                 cx = originX + col * cellSize + (cellSize - labelW) \ 2
-                cy = (originY - _FONTHEIGHT) \ 2
                 _PRINTSTRING (cx, cy), labelText
             END IF
         NEXT col
+    END IF
+
+    ' Draw falling animated disc in the header strip behind/above the top edge
+    IF AnimActive _ANDALSO AnimPixelY < originY + cellSize \ 2 THEN
+        cx = originX + AnimCol * cellSize + cellSize \ 2
+        IF AnimPlayer = HumanPlayer THEN
+            DrawBeveledDisc cx, AnimPixelY, radius, COLOR_HUMAN_BODY, COLOR_HUMAN_RIM, COLOR_HUMAN_HI
+        ELSE
+            DrawBeveledDisc cx, AnimPixelY, radius, COLOR_AI_BODY, COLOR_AI_RIM, COLOR_AI_HI
+        END IF
     END IF
 
     ' Draw all board cells (row 0 is bottom)
@@ -399,6 +656,8 @@ SUB DrawGameBoard
     IF thickness < 2 THEN thickness = 2
     IF thickness > 4 THEN thickness = 4
     ringR = radius \ 2
+    dotR = radius \ 5
+    IF dotR < 2 THEN dotR = 2
 
     FOR col = 0 TO boardW - 1
         cx = originX + col * cellSize + cellSize \ 2
@@ -406,57 +665,152 @@ SUB DrawGameBoard
             cy = originY + (boardH - 1 - row) * cellSize + cellSize \ 2
             cellVal = Game_GetCell(Game_State, col, row)
 
-            SELECT CASE cellVal
-                CASE GAME_PLAYER_O_WIN
-                    DrawFilledCircle cx, cy, radius, COLOR_PLAYER_O
-                    FOR ringIdx = 0 TO thickness - 1
-                        CIRCLE (cx, cy), ringR + ringIdx, COLOR_WIN_RING_O
-                    NEXT ringIdx
+            IF AnimActive _ANDALSO col = AnimCol _ANDALSO row = AnimRow THEN
+                cellVal = GAME_PLAYER_NONE
+            END IF
 
-                CASE GAME_PLAYER_X_WIN
-                    DrawFilledCircle cx, cy, radius, COLOR_PLAYER_X
-                    FOR ringIdx = 0 TO thickness - 1
-                        CIRCLE (cx, cy), ringR + ringIdx, COLOR_WIN_RING_X
-                    NEXT ringIdx
+            IF cellVal = GAME_PLAYER_NONE THEN
+                DrawRecessedSlot cx, cy, radius, COLOR_EMPTY_SLOT, COLOR_EMPTY_RIM, COLOR_EMPTY_LIP
+            ELSE
+                isWinCell = ((cellVal AND GAME_PLAYER_WIN_FLAG) <> 0)
+                basePlayer = cellVal AND (NOT GAME_PLAYER_WIN_FLAG)
 
-                CASE GAME_PLAYER_O
-                    DrawFilledCircle cx, cy, radius, COLOR_PLAYER_O
-
-                CASE GAME_PLAYER_X
-                    DrawFilledCircle cx, cy, radius, COLOR_PLAYER_X
-
-                CASE ELSE
-                    DrawFilledCircle cx, cy, radius, COLOR_EMPTY_SLOT
-            END SELECT
+                IF basePlayer = HumanPlayer THEN
+                    DrawBeveledDisc cx, cy, radius, COLOR_HUMAN_BODY, COLOR_HUMAN_RIM, COLOR_HUMAN_HI
+                    IF isWinCell THEN
+                        FOR ringIdx = 0 TO thickness - 1
+                            CIRCLE (cx, cy), ringR + ringIdx, COLOR_WIN_RING_HUMAN
+                        NEXT ringIdx
+                    ELSEIF col = lastCol _ANDALSO row = lastRow _ANDALSO NOT AnimActive THEN
+                        DrawFilledCircle cx, cy, dotR, COLOR_LAST_DOT_HUMAN
+                    END IF
+                ELSE
+                    DrawBeveledDisc cx, cy, radius, COLOR_AI_BODY, COLOR_AI_RIM, COLOR_AI_HI
+                    IF isWinCell THEN
+                        FOR ringIdx = 0 TO thickness - 1
+                            CIRCLE (cx, cy), ringR + ringIdx, COLOR_WIN_RING_AI
+                        NEXT ringIdx
+                    ELSEIF col = lastCol _ANDALSO row = lastRow _ANDALSO NOT AnimActive THEN
+                        DrawFilledCircle cx, cy, dotR, COLOR_LAST_DOT_AI
+                    END IF
+                END IF
+            END IF
         NEXT row
     NEXT col
 
+    ' Draw falling animated disc inside the board area
+    IF AnimActive _ANDALSO AnimPixelY >= originY + cellSize \ 2 THEN
+        cx = originX + AnimCol * cellSize + cellSize \ 2
+        IF AnimPlayer = HumanPlayer THEN
+            DrawBeveledDisc cx, AnimPixelY, radius, COLOR_HUMAN_BODY, COLOR_HUMAN_RIM, COLOR_HUMAN_HI
+        ELSE
+            DrawBeveledDisc cx, AnimPixelY, radius, COLOR_AI_BODY, COLOR_AI_RIM, COLOR_AI_HI
+        END IF
+    END IF
+
     EndDraw BoardPB
+    BoardDirty = _FALSE
 END SUB
 
-' Updates hover state, board rendering, clocks, and log pane.
+' Smoothly animates a newly dropped disc falling from the header strip to (columnIndex, targetRow).
+SUB AnimateDrop (columnIndex AS LONG, targetRow AS LONG, player AS _UNSIGNED _BYTE)
+    SHARED Game_State AS Game
+
+    DIM AS LONG boardH, boardW, canvasH, canvasW, cellSize, dropRows, durationMs, headerH, originX, originY, startY, targetY
+    DIM AS _INTEGER64 startTick, elapsedMs
+    DIM AS DOUBLE progress, eased
+
+    boardW = Game_GetBoardWidth(Game_State)
+    boardH = Game_GetBoardHeight(Game_State)
+    canvasW = Control(BoardPB).Width
+    canvasH = Control(BoardPB).Height
+    IF canvasW < 1 _ORELSE canvasH < 1 THEN EXIT SUB
+
+    ComputeBoardLayout boardW, boardH, canvasW, canvasH, originX, originY, cellSize, headerH
+
+    startY = originY \ 2
+    targetY = originY + (boardH - 1 - targetRow) * cellSize + cellSize \ 2
+    dropRows = boardH - targetRow
+    durationMs = 70 + dropRows * 18
+    IF durationMs < 90 THEN durationMs = 90
+    IF durationMs > 190 THEN durationMs = 190
+
+    AnimActive = _TRUE
+    AnimCol = columnIndex
+    AnimRow = targetRow
+    AnimPlayer = player
+    startTick = Time_GetTicks
+
+    DO
+        elapsedMs = Time_GetTicks - startTick
+        IF elapsedMs >= durationMs THEN EXIT DO
+        progress = elapsedMs / durationMs
+        eased = progress * progress
+        AnimPixelY = startY + INT((targetY - startY) * eased)
+        DrawGameBoard
+        __UI_DoEvents
+        IF __UI_UnloadSignal THEN EXIT DO
+        _LIMIT 60
+    LOOP
+
+    AnimActive = _FALSE
+    BoardDirty = _TRUE
+    DrawGameBoard
+END SUB
+
+' Finds the row index of the top disc in columnIndex (called right after Game_PlayMove).
+FUNCTION GetTopRow (columnIndex AS LONG) AS LONG
+    SHARED Game_State AS Game
+
+    DIM row AS LONG
+
+    FOR row = Game_GetBoardHeight(Game_State) - 1 TO 0 STEP -1
+        IF Game_GetCell(Game_State, columnIndex, row) <> GAME_PLAYER_NONE THEN
+            GetTopRow = row
+            EXIT FUNCTION
+        END IF
+    NEXT row
+END FUNCTION
+
+' Updates hover state, dirty-checked board rendering, menus, captions, clocks, and log pane.
 SUB UpdateUI
     SHARED Game_State AS Game
 
+    DIM AS LONG moveCount, canvasW, canvasH
+    DIM AS _BYTE isOver
     DIM engineLog AS STRING
 
-    IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = GAME_PLAYER_O _ANDALSO __UI_HoveringID = BoardPB THEN
+    IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer _ANDALSO __UI_HoveringID = BoardPB THEN
         HoverColumn = GetColumnFromMouse
         IF NOT Game_IsValidMove(Game_State, HoverColumn) THEN HoverColumn = GAME_INVALID_MOVE
     ELSE
         HoverColumn = GAME_INVALID_MOVE
     END IF
 
-    ' Draw the game board
-    IF Control(HelpMenuShowAIThinking).Value _ORELSE NOT GameBusy THEN DrawGameBoard
+    moveCount = Game_GetMoveCount(Game_State)
+    isOver = Game_IsGameOver(Game_State)
+    canvasW = Control(BoardPB).Width
+    canvasH = Control(BoardPB).Height
 
-    ' Update the player and AI times
-    Caption(PlayerTimeLB) = RIGHT$("0" + _TOSTR$(INT(PlayerTime / 3600)), 2) + ":" + RIGHT$("0" + _TOSTR$(INT((PlayerTime MOD 3600) / 60)), 2) + ":" + RIGHT$("0" + _TOSTR$(PlayerTime MOD 60), 2)
-    Caption(ComputerTimeLB) = RIGHT$("0" + _TOSTR$(INT(ComputerTime / 3600)), 2) + ":" + RIGHT$("0" + _TOSTR$(INT((ComputerTime MOD 3600) / 60)), 2) + ":" + RIGHT$("0" + _TOSTR$(ComputerTime MOD 60), 2)
+    IF BoardDirty _ORELSE HoverColumn <> PrevHoverColumn _ORELSE HintColumn <> PrevHintColumn _ORELSE moveCount <> PrevMoveCount _ORELSE isOver <> PrevGameOver _ORELSE GameBusy <> PrevBusy _ORELSE canvasW <> PrevCanvasW _ORELSE canvasH <> PrevCanvasH THEN
+        PrevHoverColumn = HoverColumn
+        PrevHintColumn = HintColumn
+        PrevMoveCount = moveCount
+        PrevGameOver = isOver
+        PrevBusy = GameBusy
+        PrevCanvasW = canvasW
+        PrevCanvasH = canvasH
+        DrawGameBoard
+    END IF
 
-    ' Update the log pane
+    UpdateMenuStates
+    UpdateStatusCaptions
+
+    Caption(PlayerTimeLB) = FormatClock$(PlayerTime)
+    Caption(ComputerTimeLB) = FormatClock$(ComputerTime)
+
     engineLog = Game_GetEngineLog(Game_State)
-    IF LEN(engineLog) > 0 THEN AddItem LogListBox, engineLog
+    IF LEN(engineLog) > 0 _ANDALSO ShowSearchStats THEN AddItem LogListBox, engineLog
 END SUB
 
 ' Exits the game after checking with the user.
@@ -473,9 +827,107 @@ SUB OnExit
     IF NOT __UI_UnloadSignal THEN SYSTEM
 END SUB
 
-' Starts a new game. If a game is active then it checks with the user before resetting everything.
+' Performs the computer's move, animation, logging, and win/draw handling.
+SUB PerformComputerMove
+    SHARED Game_State AS Game
+
+    DIM AS LONG aiMove, targetRow
+    DIM AS _BYTE marked, playAgain
+    DIM winner AS _UNSIGNED _BYTE
+    DIM statLine AS STRING
+
+    IF Game_IsGameOver(Game_State) _ORELSE Game_GetPlayer(Game_State) <> ComputerPlayer THEN EXIT SUB
+
+    GameBusy = True
+    UpdateMenuStates
+    UpdateStatusCaptions
+    AddItem LogListBox, "Thinking..."
+    BoardDirty = _TRUE
+    DrawGameBoard
+    __UI_DoEvents
+
+    aiMove = Game_GetBestMove(Game_State)
+    IF aiMove = GAME_INVALID_MOVE _ORELSE NOT Game_PlayMove(Game_State, aiMove) THEN
+        GameBusy = False
+        ERROR _ERR_INTERNAL_ERROR
+    END IF
+
+    targetRow = GetTopRow(aiMove)
+    Caption(ComputerLastMoveLB) = _TOSTR$(aiMove + 1)
+    AddItem LogListBox, "AI: col " + _TOSTR$(aiMove + 1)
+    IF ShowSearchStats THEN
+        statLine = "  score=" + _TOSTR$(Game_GetLastScore(Game_State)) + " nodes=" + FormatNodeCount$(Game_GetLastNodes(Game_State))
+        IF LEN(Game_GetLastPV(Game_State)) > 0 THEN statLine = statLine + " pv=[" + Game_GetLastPV(Game_State) + "]"
+        AddItem LogListBox, statLine
+    END IF
+    ' Clear raw engine log so it does not duplicate the formatted move line.
+    statLine = Game_GetEngineLog(Game_State)
+
+    AnimateDrop aiMove, targetRow, ComputerPlayer
+
+    winner = Game_GetWinner(Game_State)
+    IF winner <> GAME_PLAYER_NONE THEN marked = Game_MarkWinningLine(Game_State)
+
+    BoardDirty = _TRUE
+    DrawGameBoard
+    UpdateStatusCaptions
+
+    IF winner = ComputerPlayer THEN
+        AddItem LogListBox, "Computer wins!"
+        ComputerScore = ComputerScore + 1
+        Caption(ComputerScoreLB) = _TOSTR$(ComputerScore)
+        playAgain = (MessageBox("I win!\n\nPlay again?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Information) = MsgBox_Yes)
+        GameBusy = False
+        IF playAgain THEN StartFreshGame
+    ELSEIF Game_IsBoardFull(Game_State) THEN
+        AddItem LogListBox, "Draw!"
+        playAgain = (MessageBox("It's a draw!\n\nPlay again?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Information) = MsgBox_Yes)
+        GameBusy = False
+        IF playAgain THEN StartFreshGame
+    ELSE
+        GameBusy = False
+    END IF
+
+    UpdateMenuStates
+    UpdateStatusCaptions
+END SUB
+
+' Resets game state cleanly without prompting, and runs AI opening if Computer goes first.
+SUB StartFreshGame
+    SHARED Game_State AS Game
+
+    DIM discardLog AS STRING
+
+    IF ComputerGoesFirst THEN
+        HumanPlayer = GAME_PLAYER_X
+        ComputerPlayer = GAME_PLAYER_O
+    ELSE
+        HumanPlayer = GAME_PLAYER_O
+        ComputerPlayer = GAME_PLAYER_X
+    END IF
+
+    Game_Reset Game_State
+    discardLog = Game_GetEngineLog(Game_State)
+
+    PlayerTime = 0!
+    ComputerTime = 0!
+    HoverColumn = GAME_INVALID_MOVE
+    HintColumn = GAME_INVALID_MOVE
+    BoardDirty = _TRUE
+    Caption(PlayerLastMoveLB) = "0"
+    Caption(ComputerLastMoveLB) = "0"
+    ResetList LogListBox
+    AddItem LogListBox, "New game (" + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + ", depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State)) + ")"
+    UpdateUI
+
+    IF ComputerGoesFirst THEN PerformComputerMove
+END SUB
+
+' Starts a new game after confirming if an active game is in progress.
 SUB OnNewGame
     SHARED Game_State AS Game
+
+    IF GameBusy THEN EXIT SUB
 
     IF NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) > 0 THEN
         IF MessageBox("A game is in progress.\nAre you sure you want to end this game?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
@@ -483,14 +935,33 @@ SUB OnNewGame
         END IF
     END IF
 
-    Game_Reset Game_State
-    PlayerTime = 0!
-    ComputerTime = 0!
-    HoverColumn = GAME_INVALID_MOVE
-    Caption(PlayerLastMoveLB) = "0"
-    Caption(ComputerLastMoveLB) = "0"
-    ResetList LogListBox
-    UpdateUI
+    StartFreshGame
+END SUB
+
+' Changes solver difficulty after warning on slow depths.
+SUB OnDifficultyChange (newDepth AS LONG)
+    SHARED Game_State AS Game
+
+    DIM discardLog AS STRING
+
+    IF GameBusy THEN EXIT SUB
+    IF newDepth = Game_GetSolverMaxDepth(Game_State) THEN EXIT SUB
+
+    IF newDepth > 10 THEN
+        IF MessageBox("Difficulty level " + _TOSTR$(newDepth) + " may slow down the AI.\n\nAre you sure?", Caption(FourUp) + " - Difficulty", MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
+            EXIT SUB
+        END IF
+    ELSEIF newDepth > 6 _ANDALSO Game_GetBoardWidth(Game_State) * Game_GetBoardHeight(Game_State) >= 80 THEN
+        IF MessageBox("Difficulty level " + _TOSTR$(newDepth) + " on a large board may slow down the AI.\n\nAre you sure?", Caption(FourUp) + " - Difficulty", MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
+            EXIT SUB
+        END IF
+    END IF
+
+    Game_SetSolverMaxDepth Game_State, newDepth
+    discardLog = Game_GetEngineLog(Game_State)
+    AddItem LogListBox, "Difficulty set to depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State))
+    UpdateDifficultyMenu
+    UpdateStatusCaptions
 END SUB
 
 ' Changes the board dimensions after confirming any active game and warning on large/deep combos.
@@ -498,10 +969,10 @@ SUB OnBoardSizeChange (newWidth AS LONG, newHeight AS LONG)
     SHARED Game_State AS Game
 
     DIM currentDepth AS LONG
+    DIM discardLog AS STRING
 
-    IF Game_GetBoardWidth(Game_State) = newWidth _ANDALSO Game_GetBoardHeight(Game_State) = newHeight THEN
-        EXIT SUB
-    END IF
+    IF GameBusy THEN EXIT SUB
+    IF Game_GetBoardWidth(Game_State) = newWidth _ANDALSO Game_GetBoardHeight(Game_State) = newHeight THEN EXIT SUB
 
     currentDepth = Game_GetSolverMaxDepth(Game_State)
     IF newWidth * newHeight >= 80 _ANDALSO currentDepth > 6 THEN
@@ -517,83 +988,81 @@ SUB OnBoardSizeChange (newWidth AS LONG, newHeight AS LONG)
     END IF
 
     Game_Initialize Game_State, newWidth, newHeight, currentDepth
-    PlayerTime = 0!
-    ComputerTime = 0!
-    HoverColumn = GAME_INVALID_MOVE
-    Caption(PlayerLastMoveLB) = "0"
-    Caption(ComputerLastMoveLB) = "0"
-    ResetList LogListBox
+    discardLog = Game_GetEngineLog(Game_State)
     UpdateBoardSizeMenu
     AutoSizeWindowForBoard newWidth, newHeight
-    UpdateUI
+    StartFreshGame
+END SUB
+
+' Switches who plays first and starts a new game after confirming if one is in progress.
+SUB OnFirstMoveChange (computerFirst AS _BYTE)
+    SHARED Game_State AS Game
+
+    IF GameBusy THEN EXIT SUB
+    IF ComputerGoesFirst = computerFirst THEN EXIT SUB
+
+    IF NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) > 0 THEN
+        IF MessageBox("A game is in progress.\nChange who moves first and start a new game?", Caption(FourUp) + " - First Move", MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
+            EXIT SUB
+        END IF
+    END IF
+
+    ComputerGoesFirst = computerFirst
+    UpdateFirstMoveMenu
+    StartFreshGame
 END SUB
 
 ' Handles a player move in the given zero-based column followed by the AI response.
 SUB OnColumnClick (columnIndex AS LONG)
     SHARED Game_State AS Game
 
-    DIM aiMove AS LONG
-    DIM marked AS _BYTE
+    DIM targetRow AS LONG
+    DIM AS _BYTE marked, playAgain
     DIM winner AS _UNSIGNED _BYTE
 
-    ' Don't allow reentry or moves outside the player's turn
-    IF GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE Game_GetPlayer(Game_State) = GAME_PLAYER_X THEN EXIT SUB
+    IF GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE Game_GetPlayer(Game_State) <> HumanPlayer THEN EXIT SUB
     IF NOT Game_IsValidMove(Game_State, columnIndex) THEN EXIT SUB
 
     GameBusy = True
+    HintColumn = GAME_INVALID_MOVE
 
-    ' Player's move
     IF Game_PlayMove(Game_State, columnIndex) THEN
+        targetRow = GetTopRow(columnIndex)
         Caption(PlayerLastMoveLB) = _TOSTR$(columnIndex + 1)
+        AddItem LogListBox, "You: col " + _TOSTR$(columnIndex + 1)
+
+        AnimateDrop columnIndex, targetRow, HumanPlayer
 
         winner = Game_GetWinner(Game_State)
         IF winner <> GAME_PLAYER_NONE THEN marked = Game_MarkWinningLine(Game_State)
 
+        BoardDirty = _TRUE
         DrawGameBoard
+        UpdateStatusCaptions
 
-        IF winner = GAME_PLAYER_O THEN
+        IF winner = HumanPlayer THEN
             AddItem LogListBox, "You win!"
-            Caption(PlayerScoreLB) = _TOSTR$(VAL(Caption(PlayerScoreLB)) + 1)
-            MessageBox "You win!", Caption(FourUp), MsgBox_Information
+            PlayerScore = PlayerScore + 1
+            Caption(PlayerScoreLB) = _TOSTR$(PlayerScore)
+            playAgain = (MessageBox("You win!\n\nPlay again?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Information) = MsgBox_Yes)
             GameBusy = False
-            OnNewGame
+            IF playAgain THEN StartFreshGame
+            UpdateMenuStates
+            UpdateStatusCaptions
             EXIT SUB
         ELSEIF Game_IsBoardFull(Game_State) THEN
-            AddItem LogListBox, "It's a draw!"
-            MessageBox "It's a draw!", Caption(FourUp), MsgBox_Information
+            AddItem LogListBox, "Draw!"
+            playAgain = (MessageBox("It's a draw!\n\nPlay again?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Information) = MsgBox_Yes)
             GameBusy = False
-            OnNewGame
+            IF playAgain THEN StartFreshGame
+            UpdateMenuStates
+            UpdateStatusCaptions
             EXIT SUB
         END IF
 
-        ' Computer's move
-        AddItem LogListBox, "Thinking..."
-        aiMove = Game_GetBestMove(Game_State)
-        IF aiMove <> GAME_INVALID_MOVE _ANDALSO Game_PlayMove(Game_State, aiMove) THEN
-            Caption(ComputerLastMoveLB) = _TOSTR$(aiMove + 1)
-
-            winner = Game_GetWinner(Game_State)
-            IF winner <> GAME_PLAYER_NONE THEN marked = Game_MarkWinningLine(Game_State)
-
-            DrawGameBoard
-
-            IF winner = GAME_PLAYER_X THEN
-                AddItem LogListBox, "I win!"
-                Caption(ComputerScoreLB) = _TOSTR$(VAL(Caption(ComputerScoreLB)) + 1)
-                MessageBox "I win!", Caption(FourUp), MsgBox_Information
-                GameBusy = False
-                OnNewGame
-                EXIT SUB
-            ELSEIF Game_IsBoardFull(Game_State) THEN
-                AddItem LogListBox, "It's a draw!"
-                MessageBox "It's a draw!", Caption(FourUp), MsgBox_Information
-                GameBusy = False
-                OnNewGame
-                EXIT SUB
-            END IF
-        ELSE
-            ERROR _ERR_INTERNAL_ERROR
-        END IF
+        GameBusy = False
+        PerformComputerMove
+        EXIT SUB
     END IF
 
     GameBusy = False
@@ -604,7 +1073,14 @@ SUB __UI_BeforeInit
     SHARED Game_State AS Game
 
     HoverColumn = GAME_INVALID_MOVE
-    ' This will create a 7 x 6 grid game with the default solver search depth
+    HintColumn = GAME_INVALID_MOVE
+    PrevHoverColumn = GAME_INVALID_MOVE
+    PrevHintColumn = GAME_INVALID_MOVE
+    PrevMoveCount = -1
+    BoardDirty = _TRUE
+    ComputerGoesFirst = _FALSE
+    HumanPlayer = GAME_PLAYER_O
+    ComputerPlayer = GAME_PLAYER_X
     Game_Initialize Game_State, 7, 6, 0
 END SUB
 
@@ -612,22 +1088,21 @@ SUB __UI_OnLoad
     SHARED Game_State AS Game
 
     UpdateBoardSizeMenu
+    UpdateDifficultyMenu
+    UpdateFirstMoveMenu
     AutoSizeWindowForBoard Game_GetBoardWidth(Game_State), Game_GetBoardHeight(Game_State)
-    OnNewGame
     Caption(ComputerScoreLB) = "0"
     Caption(PlayerScoreLB) = "0"
+    StartFreshGame
 END SUB
 
 SUB __UI_BeforeUpdateDisplay
     SHARED Game_State AS Game
 
-    'This event occurs at approximately 60 frames per second.
-    'You can change the update frequency by calling SetFrameRate DesiredRate%
-
     UpdateUI
 
     IF NOT Game_IsGameOver(Game_State) THEN
-        IF Game_GetPlayer(Game_State) = GAME_PLAYER_X THEN
+        IF Game_GetPlayer(Game_State) = ComputerPlayer THEN
             IF Game_GetMoveCount(Game_State) > 0 _ANDALSO GameBusy THEN ComputerTime = ComputerTime + __UI_FrameRate
         ELSE
             IF Game_GetMoveCount(Game_State) > 0 _ANDALSO NOT GameBusy THEN PlayerTime = PlayerTime + __UI_FrameRate
@@ -642,7 +1117,7 @@ END SUB
 SUB __UI_Click (id AS LONG)
     SHARED Game_State AS Game
 
-    DIM AS LONG colIdx, customH, customW, depth
+    DIM AS LONG colIdx, customH, customW, depth, minUndoMoves
     DIM AS STRING depthStr, heightStr, widthStr
 
     SELECT CASE id
@@ -650,35 +1125,31 @@ SUB __UI_Click (id AS LONG)
             colIdx = GetColumnFromMouse
             IF colIdx <> GAME_INVALID_MOVE THEN OnColumnClick colIdx
 
-        CASE GameMenuExit
-            OnExit
-
-        CASE HelpMenuAboutFourUp
-            MessageBox "Four Up: Classic Connect 4 game\n\nCopyright (c) 2024 Samuel Gomes\n\nhttps://github.com/a740g/", Caption(FourUp) + " - About", MsgBox_Information
-
-        CASE GameMenuUndo
-            IF NOT GameBusy _ANDALSO Game_GetPlayer(Game_State) = GAME_PLAYER_O _ANDALSO Game_GetMoveCount(Game_State) > 1 THEN
-                GameBusy = True
-                Game_UndoMove Game_State ' undo AI move
-                Game_UndoMove Game_State ' undo player move
-                GameBusy = False
-            END IF
-
         CASE GameMenuNew
             OnNewGame
 
-        CASE GameMenuDifficulty
-            __UI_DoEvents ' let the interface redraw before the inputbox kicks in
-            depthStr = _INPUTBOX$(Caption(FourUp) + " - Difficulty", "Enter search depth (>= 1):", _TOSTR$(Game_GetSolverMaxDepth(Game_State)))
+        CASE DiffEasy
+            OnDifficultyChange 2
+
+        CASE DiffMedium
+            OnDifficultyChange 4
+
+        CASE DiffHard
+            OnDifficultyChange 6
+
+        CASE DiffExpert
+            OnDifficultyChange 8
+
+        CASE DiffMaster
+            OnDifficultyChange 10
+
+        CASE DiffCustom
+            IF GameBusy THEN EXIT SUB
+            __UI_DoEvents
+            depthStr = _INPUTBOX$(Caption(FourUp) + " - Custom Difficulty", "Enter search depth (>= 1):", _TOSTR$(Game_GetSolverMaxDepth(Game_State)))
             IF LEN(depthStr) > 0 THEN
                 IF ParsePositiveInt(depthStr, depth) THEN
-                    IF depth > 10 THEN
-                        IF MessageBox("Difficulty level " + _TOSTR$(depth) + " may slow down the game.\n\nAre you sure?", Caption(FourUp) + " - Difficulty", MsgBox_YesNo OR MsgBox_Question) = MsgBox_Yes THEN
-                            Game_SetSolverMaxDepth Game_State, depth
-                        END IF
-                    ELSE
-                        Game_SetSolverMaxDepth Game_State, depth
-                    END IF
+                    OnDifficultyChange depth
                 ELSE
                     MessageBox "Invalid value: " + depthStr + "\nEnter a positive whole number.", Caption(FourUp) + " - Difficulty", MsgBox_Exclamation
                 END IF
@@ -700,6 +1171,7 @@ SUB __UI_Click (id AS LONG)
             OnBoardSizeChange 9, 6
 
         CASE BoardSizeCustom
+            IF GameBusy THEN EXIT SUB
             __UI_DoEvents
             widthStr = _INPUTBOX$(Caption(FourUp) + " - Custom Board Size", "Enter board width (" + _TOSTR$(BOARD_MIN_WIDTH) + " to " + _TOSTR$(BOARD_MAX_WIDTH) + "):", _TOSTR$(Game_GetBoardWidth(Game_State)))
             IF LEN(widthStr) > 0 THEN
@@ -717,21 +1189,68 @@ SUB __UI_Click (id AS LONG)
                 END IF
             END IF
 
+        CASE FirstMovePlayer
+            OnFirstMoveChange _FALSE
+
+        CASE FirstMoveComputer
+            OnFirstMoveChange _TRUE
+
+        CASE GameMenuUndo
+            IF HumanPlayer = GAME_PLAYER_O THEN minUndoMoves = 2 ELSE minUndoMoves = 3
+            IF NOT GameBusy _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer _ANDALSO Game_GetMoveCount(Game_State) >= minUndoMoves THEN
+                GameBusy = True
+                Game_UndoMove Game_State ' undo AI move
+                Game_UndoMove Game_State ' undo player move
+                HintColumn = GAME_INVALID_MOVE
+                BoardDirty = _TRUE
+                UpdateLastMoveLabels
+                AddItem LogListBox, "Undo last turn"
+                GameBusy = False
+                UpdateUI
+            END IF
+
+        CASE GameMenuResetScores
+            IF NOT GameBusy _ANDALSO (PlayerScore > 0 _ORELSE ComputerScore > 0) THEN
+                IF MessageBox("Reset player and computer scores to 0?", Caption(FourUp) + " - Reset Scores", MsgBox_YesNo OR MsgBox_Question) = MsgBox_Yes THEN
+                    PlayerScore = 0
+                    ComputerScore = 0
+                    Caption(PlayerScoreLB) = "0"
+                    Caption(ComputerScoreLB) = "0"
+                    AddItem LogListBox, "Scores reset"
+                    UpdateMenuStates
+                END IF
+            END IF
+
+        CASE GameMenuExit
+            OnExit
+
         CASE HelpMenuHowTo
             MessageBox "Four Up (also known as Connect Four, Plot Four, Find Four, Captain's Mistress, Four in a Row, Drop Four, and Gravitrips in the Soviet Union) is a two-player connection board game, in which the players choose a color and then take turns dropping colored discs into a vertically suspended grid. The pieces fall straight down, occupying the lowest available space within the column. The objective of the game is to be the first to form a horizontal, vertical, or diagonal line of four of one's own discs.", Caption(FourUp) + " - How To", MsgBox_Information
 
-        CASE HelpMenuShowAIThinking
-            Control(HelpMenuShowAIThinking).Value = NOT Control(HelpMenuShowAIThinking).Value
+        CASE HelpMenuShowSearchStats
+            ShowSearchStats = NOT ShowSearchStats
+            Control(HelpMenuShowSearchStats).Value = ShowSearchStats
 
         CASE HelpMenuGiveMeAHint
-            IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) THEN
+            IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer THEN
                 GameBusy = True
+                UpdateMenuStates
                 colIdx = Game_GetBestMove(Game_State)
-                IF colIdx <> GAME_INVALID_MOVE THEN
-                    MessageBox "Try column " + _TOSTR$(colIdx + 1) + ".", Caption(FourUp) + " - Hint", MsgBox_Information
-                END IF
+                depthStr = Game_GetEngineLog(Game_State)
                 GameBusy = False
+                IF colIdx <> GAME_INVALID_MOVE THEN
+                    HintColumn = colIdx
+                    BoardDirty = _TRUE
+                    AddItem LogListBox, "Hint: col " + _TOSTR$(colIdx + 1)
+                    IF ShowSearchStats THEN
+                        AddItem LogListBox, "  score=" + _TOSTR$(Game_GetLastScore(Game_State)) + " nodes=" + FormatNodeCount$(Game_GetLastNodes(Game_State))
+                    END IF
+                END IF
+                UpdateUI
             END IF
+
+        CASE HelpMenuAboutFourUp
+            MessageBox "Four Up v" + APP_VERSION + "\nClassic Connect 4 game\n\nCopyright (c) 2026 Samuel Gomes\n\nhttps://github.com/a740g/", Caption(FourUp) + " - About", MsgBox_Information
     END SELECT
 END SUB
 
@@ -781,6 +1300,10 @@ SUB __UI_KeyPress (id AS LONG)
         colIdx = __UI_KeyHit - 49
         IF colIdx < Game_GetBoardWidth(Game_State) THEN
             OnColumnClick colIdx
+        END IF
+    ELSEIF __UI_KeyHit = 48 THEN
+        IF Game_GetBoardWidth(Game_State) >= 10 THEN
+            OnColumnClick 9
         END IF
     END IF
 
