@@ -1,9 +1,9 @@
 '-----------------------------------------------------------------------------------------------------------------------
 ' Four Up: Classic Connect 4 game
-' Copyright (c) 2025 Samuel Gomes
+' Copyright (c) 2026 Samuel Gomes
 
-' This program uses InForm GUI engine v1.5.3 for QB64-PE
-' https://github.com/a740g/InForm-PE
+' This program uses InForm-PE GUI engine for QB64-PE
+' https://github.com/QB64-Phoenix-Edition/InForm-PE
 '-----------------------------------------------------------------------------------------------------------------------
 
 _DEFINE A-Z AS LONG
@@ -13,7 +13,7 @@ $COLOR:32
 $VERSIONINFO:CompanyName='Samuel Gomes'
 $VERSIONINFO:FileDescription='Four Up executable'
 $VERSIONINFO:InternalName='FourUp'
-$VERSIONINFO:LegalCopyright='Copyright (c) 2025 Samuel Gomes'
+$VERSIONINFO:LegalCopyright='Copyright (c) 2026 Samuel Gomes'
 $VERSIONINFO:LegalTrademarks='All product names, trademarks and registered trademarks are property of their respective owners'
 $VERSIONINFO:OriginalFilename='FourUp.exe'
 $VERSIONINFO:ProductName='Four Up'
