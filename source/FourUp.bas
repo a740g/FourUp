@@ -1474,6 +1474,54 @@ SUB __UI_Click (id AS LONG)
     DIM AS STRING depthStr, heightStr, widthStr
 
     SELECT CASE id
+        CASE FourUp
+
+        CASE GameMenu
+
+        CASE HelpMenu
+
+        CASE Frame1
+
+        CASE PlayerO
+
+        CASE ComputerX
+
+        CASE GameMenuMode
+
+        CASE GameMenuDifficulty
+
+        CASE GameMenuBoardSize
+
+        CASE GameMenuFirstMove
+
+        CASE GameMenuTheme
+
+        CASE ScoreLB
+
+        CASE LastMoveLB
+
+        CASE TimeLB
+
+        CASE ScoreLB2
+
+        CASE LastMoveLB2
+
+        CASE TimeLB2
+
+        CASE LogListBox
+
+        CASE PlayerScoreLB
+
+        CASE PlayerLastMoveLB
+
+        CASE PlayerTimeLB
+
+        CASE ComputerScoreLB
+
+        CASE ComputerLastMoveLB
+
+        CASE ComputerTimeLB
+
         CASE BoardPB
             colIdx = GetColumnFromMouse
             IF colIdx <> GAME_INVALID_MOVE THEN OnColumnClick colIdx
@@ -1638,12 +1686,216 @@ END SUB
 
 SUB __UI_MouseEnter (id AS LONG)
     SELECT CASE id
+        CASE FourUp
+
+        CASE GameMenu
+
+        CASE HelpMenu
+
+        CASE Frame1
+
+        CASE PlayerO
+
+        CASE ComputerX
+
+        CASE GameMenuNew
+
+        CASE GameMenuMode
+
+        CASE ModeHumanVsAI
+
+        CASE ModeTwoPlayers
+
+        CASE GameMenuDifficulty
+
+        CASE DiffEasy
+
+        CASE DiffMedium
+
+        CASE DiffHard
+
+        CASE DiffExpert
+
+        CASE DiffMaster
+
+        CASE DiffCustom
+
+        CASE GameMenuBoardSize
+
+        CASE BoardSize5x4
+
+        CASE BoardSize6x5
+
+        CASE BoardSize7x6
+
+        CASE BoardSize8x7
+
+        CASE BoardSize9x6
+
+        CASE BoardSizeCustom
+
+        CASE GameMenuFirstMove
+
+        CASE FirstMovePlayer
+
+        CASE FirstMoveComputer
+
+        CASE GameMenuTheme
+
+        CASE ThemeLight
+
+        CASE ThemeDark
+
+        CASE ThemeXP
+
+        CASE GameMenuUndo
+
+        CASE GameMenuResetScores
+
+        CASE GameMenuExit
+
+        CASE HelpMenuHowTo
+
+        CASE HelpMenuShowSearchStats
+
+        CASE HelpMenuGiveMeAHint
+
+        CASE HelpMenuAboutFourUp
+
+        CASE ScoreLB
+
+        CASE LastMoveLB
+
+        CASE TimeLB
+
+        CASE ScoreLB2
+
+        CASE LastMoveLB2
+
+        CASE TimeLB2
+
+        CASE LogListBox
+
+        CASE PlayerScoreLB
+
+        CASE PlayerLastMoveLB
+
+        CASE PlayerTimeLB
+
+        CASE ComputerScoreLB
+
+        CASE ComputerLastMoveLB
+
+        CASE ComputerTimeLB
+
         CASE BoardPB
     END SELECT
 END SUB
 
 SUB __UI_MouseLeave (id AS LONG)
     SELECT CASE id
+        CASE FourUp
+
+        CASE GameMenu
+
+        CASE HelpMenu
+
+        CASE Frame1
+
+        CASE PlayerO
+
+        CASE ComputerX
+
+        CASE GameMenuNew
+
+        CASE GameMenuMode
+
+        CASE ModeHumanVsAI
+
+        CASE ModeTwoPlayers
+
+        CASE GameMenuDifficulty
+
+        CASE DiffEasy
+
+        CASE DiffMedium
+
+        CASE DiffHard
+
+        CASE DiffExpert
+
+        CASE DiffMaster
+
+        CASE DiffCustom
+
+        CASE GameMenuBoardSize
+
+        CASE BoardSize5x4
+
+        CASE BoardSize6x5
+
+        CASE BoardSize7x6
+
+        CASE BoardSize8x7
+
+        CASE BoardSize9x6
+
+        CASE BoardSizeCustom
+
+        CASE GameMenuFirstMove
+
+        CASE FirstMovePlayer
+
+        CASE FirstMoveComputer
+
+        CASE GameMenuTheme
+
+        CASE ThemeLight
+
+        CASE ThemeDark
+
+        CASE ThemeXP
+
+        CASE GameMenuUndo
+
+        CASE GameMenuResetScores
+
+        CASE GameMenuExit
+
+        CASE HelpMenuHowTo
+
+        CASE HelpMenuShowSearchStats
+
+        CASE HelpMenuGiveMeAHint
+
+        CASE HelpMenuAboutFourUp
+
+        CASE ScoreLB
+
+        CASE LastMoveLB
+
+        CASE TimeLB
+
+        CASE ScoreLB2
+
+        CASE LastMoveLB2
+
+        CASE TimeLB2
+
+        CASE LogListBox
+
+        CASE PlayerScoreLB
+
+        CASE PlayerLastMoveLB
+
+        CASE PlayerTimeLB
+
+        CASE ComputerScoreLB
+
+        CASE ComputerLastMoveLB
+
+        CASE ComputerTimeLB
+
         CASE BoardPB
             HoverColumn = GAME_INVALID_MOVE
     END SELECT
@@ -1651,30 +1903,240 @@ END SUB
 
 SUB __UI_FocusIn (id AS LONG)
     SELECT CASE id
+        CASE LogListBox
+
         CASE BoardPB
     END SELECT
 END SUB
 
 SUB __UI_FocusOut (id AS LONG)
     SELECT CASE id
+        CASE LogListBox
+
         CASE BoardPB
     END SELECT
 END SUB
 
 SUB __UI_MouseDown (id AS LONG)
     SELECT CASE id
+        CASE FourUp
+
+        CASE GameMenu
+
+        CASE HelpMenu
+
+        CASE Frame1
+
+        CASE PlayerO
+
+        CASE ComputerX
+
+        CASE GameMenuNew
+
+        CASE GameMenuMode
+
+        CASE ModeHumanVsAI
+
+        CASE ModeTwoPlayers
+
+        CASE GameMenuDifficulty
+
+        CASE DiffEasy
+
+        CASE DiffMedium
+
+        CASE DiffHard
+
+        CASE DiffExpert
+
+        CASE DiffMaster
+
+        CASE DiffCustom
+
+        CASE GameMenuBoardSize
+
+        CASE BoardSize5x4
+
+        CASE BoardSize6x5
+
+        CASE BoardSize7x6
+
+        CASE BoardSize8x7
+
+        CASE BoardSize9x6
+
+        CASE BoardSizeCustom
+
+        CASE GameMenuFirstMove
+
+        CASE FirstMovePlayer
+
+        CASE FirstMoveComputer
+
+        CASE GameMenuTheme
+
+        CASE ThemeLight
+
+        CASE ThemeDark
+
+        CASE ThemeXP
+
+        CASE GameMenuUndo
+
+        CASE GameMenuResetScores
+
+        CASE GameMenuExit
+
+        CASE HelpMenuHowTo
+
+        CASE HelpMenuShowSearchStats
+
+        CASE HelpMenuGiveMeAHint
+
+        CASE HelpMenuAboutFourUp
+
+        CASE ScoreLB
+
+        CASE LastMoveLB
+
+        CASE TimeLB
+
+        CASE ScoreLB2
+
+        CASE LastMoveLB2
+
+        CASE TimeLB2
+
+        CASE LogListBox
+
+        CASE PlayerScoreLB
+
+        CASE PlayerLastMoveLB
+
+        CASE PlayerTimeLB
+
+        CASE ComputerScoreLB
+
+        CASE ComputerLastMoveLB
+
+        CASE ComputerTimeLB
+
         CASE BoardPB
     END SELECT
 END SUB
 
 SUB __UI_MouseUp (id AS LONG)
     SELECT CASE id
+        CASE FourUp
+
+        CASE GameMenu
+
+        CASE HelpMenu
+
+        CASE Frame1
+
+        CASE PlayerO
+
+        CASE ComputerX
+
+        CASE GameMenuNew
+
+        CASE GameMenuMode
+
+        CASE ModeHumanVsAI
+
+        CASE ModeTwoPlayers
+
+        CASE GameMenuDifficulty
+
+        CASE DiffEasy
+
+        CASE DiffMedium
+
+        CASE DiffHard
+
+        CASE DiffExpert
+
+        CASE DiffMaster
+
+        CASE DiffCustom
+
+        CASE GameMenuBoardSize
+
+        CASE BoardSize5x4
+
+        CASE BoardSize6x5
+
+        CASE BoardSize7x6
+
+        CASE BoardSize8x7
+
+        CASE BoardSize9x6
+
+        CASE BoardSizeCustom
+
+        CASE GameMenuFirstMove
+
+        CASE FirstMovePlayer
+
+        CASE FirstMoveComputer
+
+        CASE GameMenuTheme
+
+        CASE ThemeLight
+
+        CASE ThemeDark
+
+        CASE ThemeXP
+
+        CASE GameMenuUndo
+
+        CASE GameMenuResetScores
+
+        CASE GameMenuExit
+
+        CASE HelpMenuHowTo
+
+        CASE HelpMenuShowSearchStats
+
+        CASE HelpMenuGiveMeAHint
+
+        CASE HelpMenuAboutFourUp
+
+        CASE ScoreLB
+
+        CASE LastMoveLB
+
+        CASE TimeLB
+
+        CASE ScoreLB2
+
+        CASE LastMoveLB2
+
+        CASE TimeLB2
+
+        CASE LogListBox
+
+        CASE PlayerScoreLB
+
+        CASE PlayerLastMoveLB
+
+        CASE PlayerTimeLB
+
+        CASE ComputerScoreLB
+
+        CASE ComputerLastMoveLB
+
+        CASE ComputerTimeLB
+
         CASE BoardPB
     END SELECT
 END SUB
 
 SUB __UI_KeyPress (id AS LONG)
     SELECT CASE id
+        CASE LogListBox
+
         CASE BoardPB
     END SELECT
 END SUB
