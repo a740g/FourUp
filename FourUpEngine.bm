@@ -1,5 +1,5 @@
 '-----------------------------------------------------------------------------------------------------------------------
-' Four Up: Classic Connect 4 game
+' Four Up: Classic Connect 4 game engine
 ' Copyright (c) 2026 Samuel Gomes
 '-----------------------------------------------------------------------------------------------------------------------
 
@@ -7,9 +7,10 @@ $INCLUDEONCE
 
 '$INCLUDE:'FourUpEngine.bi'
 
-CONST __GAME_MAX_BOARD_WIDTH~%% = 127~%%
 CONST __GAME_CONNECT_COUNT& = 4&
-CONST __GAME_SOLVER_WIN_SCORE& = GAME_SOLVER_INFINITY - 256&
+CONST __GAME_PLAYER_BASE_MASK~%% = 3~%%
+CONST __GAME_SOLVER_INFINITY& = 2147483647&
+CONST __GAME_SOLVER_WIN_SCORE& = __GAME_SOLVER_INFINITY - 256&
 CONST __GAME_SOLVER_MATE_THRESHOLD& = __GAME_SOLVER_WIN_SCORE - 512&
 CONST __GAME_WINDOW_ONE& = 1&
 CONST __GAME_WINDOW_TWO& = 4&
@@ -20,377 +21,328 @@ CONST __GAME_TT_EMPTY~%% = 0~%%
 CONST __GAME_TT_EXACT~%% = 1~%%
 CONST __GAME_TT_LOWER~%% = 2~%%
 CONST __GAME_TT_UPPER~%% = 3~%%
-CONST __GAME_TT_NO_MOVE~%% = 255~%%
 CONST __GAME_ZOBRIST_SEED~&& = &H243F6A8885A308D3~&&
 CONST __GAME_ZOBRIST_SIDE~&& = &HF1357AEA2E62A9C5~&&
 CONST __GAME_SM_INC~&& = &H9E3779B97F4A7C15~&&
 CONST __GAME_SM_MUL1~&& = &HBF58476D1CE4E5B9~&&
 CONST __GAME_SM_MUL2~&& = &H94D049BB133111EB~&&
 
-''' @brief Resets the game board, move state, solver buffers, and starting player for a fresh game.
+''' @brief Initializes board dimensions, solver search depth, and starting state for a game instance.
+''' @param ctx Game context instance to initialize.
+''' @param boardWidth Number of columns (>= 1); 0 selects GAME_DEFAULT_WIDTH.
+''' @param boardHeight Number of rows (>= 1); 0 selects GAME_DEFAULT_HEIGHT.
+''' @param depth Solver search depth in plies (>= 1); 0 selects GAME_DEFAULT_DEPTH.
+''' @note Raises _ERR_ILLEGAL_FUNCTION_CALL if any argument is negative.
+SUB Game_Initialize (ctx AS Game, boardWidth AS LONG, boardHeight AS LONG, depth AS LONG)
+    IF boardWidth < 0 _ORELSE boardHeight < 0 _ORELSE depth < 0 THEN
+        ERROR _ERR_ILLEGAL_FUNCTION_CALL
+    END IF
+
+    IF boardWidth > 0 THEN
+        ctx.boardWidth = boardWidth
+    ELSE
+        ctx.boardWidth = GAME_DEFAULT_WIDTH
+    END IF
+
+    IF boardHeight > 0 THEN
+        ctx.boardHeight = boardHeight
+    ELSE
+        ctx.boardHeight = GAME_DEFAULT_HEIGHT
+    END IF
+
+    IF depth > 0 THEN
+        ctx.solverMaxDepth = depth
+    ELSE
+        ctx.solverMaxDepth = GAME_DEFAULT_DEPTH
+    END IF
+
+    ctx.maxCells = ctx.boardWidth * ctx.boardHeight
+    Game_Reset ctx
+    ctx.engineLog = "Game board (" + _TOSTR$(ctx.boardWidth) + " x " + _TOSTR$(ctx.boardHeight) + "), depth " + _TOSTR$(ctx.solverMaxDepth)
+END SUB
+
+''' @brief Resets the board, move history, winner state, diagnostics, and starting player (GAME_PLAYER_O).
 ''' @param ctx Game context instance to reset.
 SUB Game_Reset (ctx AS Game)
-    DIM maxCells AS LONG
+    IF ctx.boardWidth <= 0 _ORELSE ctx.boardHeight <= 0 THEN
+        ctx.boardWidth = GAME_DEFAULT_WIDTH
+        ctx.boardHeight = GAME_DEFAULT_HEIGHT
+        ctx.maxCells = ctx.boardWidth * ctx.boardHeight
+    END IF
 
-    maxCells = (ctx.boardMaxX + 1&) * (ctx.boardMaxY + 1&)
-    ctx.player = GAME_BOARD_PLAYER_O
-    ctx.moveHistory = _STR_EMPTY
-    ctx.moves = 0
+    IF ctx.solverMaxDepth <= 0 THEN ctx.solverMaxDepth = GAME_DEFAULT_DEPTH
+
+    ctx.player = GAME_PLAYER_O
+    ctx.winner = GAME_PLAYER_NONE
+    ctx.winMarked = _FALSE
+    ctx.moveCount = 0
     ctx.lastNodes = 0
     ctx.lastScore = 0
     ctx.lastPv = _STR_EMPTY
-    REDIM ctx.board(0 TO maxCells - 1) AS _UNSIGNED _BYTE
-    REDIM ctx.colHeights(0 TO ctx.boardMaxX) AS LONG
+
+    REDIM ctx.board(0 TO ctx.maxCells - 1) AS _UNSIGNED _BYTE
+    REDIM ctx.colHeights(0 TO ctx.boardWidth - 1) AS LONG
+    REDIM ctx.moveHistory(0 TO ctx.maxCells - 1) AS LONG
     __Game_BuildMoveOrder ctx
 
-    ctx.engineLog = "Game board (" + _TOSTR$(ctx.boardMaxX + 1&) + " x " + _TOSTR$(ctx.boardMaxY + 1&) + ") reset"
+    ctx.engineLog = "Game board (" + _TOSTR$(ctx.boardWidth) + " x " + _TOSTR$(ctx.boardHeight) + ") reset"
 END SUB
 
-''' @brief Returns and clears the pending log message produced by the engine.
+''' @brief Gets the configured maximum search depth for the Negamax solver.
 ''' @param ctx Game context instance.
-''' @return The latest engine log message, or an empty string if none is pending.
-FUNCTION Game_GetEngineLog (ctx AS Game) AS STRING
-    IF LEN(ctx.engineLog) > 0 THEN
-        Game_GetEngineLog = ctx.engineLog
-        ctx.engineLog = _STR_EMPTY
-    END IF
-END FUNCTION
-
-''' @brief Gets the maximum search depth configured for the Negamax solver.
-''' @param ctx Game context instance.
-''' @return The solver maximum depth in plies.
-FUNCTION Game_GetSolverMaxDepth (ctx AS Game) AS _UNSIGNED _BYTE
+''' @return Search depth in plies.
+FUNCTION Game_GetSolverMaxDepth (ctx AS Game) AS LONG
     Game_GetSolverMaxDepth = ctx.solverMaxDepth
 END FUNCTION
 
 ''' @brief Sets the maximum search depth for the Negamax solver.
 ''' @param ctx Game context instance.
-''' @param depth Search depth in plies; 0 selects GAME_SOLVER_DEFAULT_DEPTH.
-SUB Game_SetSolverMaxDepth (ctx AS Game, depth AS _UNSIGNED _BYTE)
+''' @param depth Search depth in plies (>= 1); 0 selects GAME_DEFAULT_DEPTH.
+''' @note Raises _ERR_ILLEGAL_FUNCTION_CALL if depth is negative.
+SUB Game_SetSolverMaxDepth (ctx AS Game, depth AS LONG)
+    IF depth < 0 THEN ERROR _ERR_ILLEGAL_FUNCTION_CALL
+
     IF depth > 0 THEN
         ctx.solverMaxDepth = depth
     ELSE
-        ctx.solverMaxDepth = GAME_SOLVER_DEFAULT_DEPTH
+        ctx.solverMaxDepth = GAME_DEFAULT_DEPTH
     END IF
 
     ctx.engineLog = "Solver depth: " + _TOSTR$(ctx.solverMaxDepth)
 END SUB
 
-''' @brief Initializes the game board dimensions, solver depth, and starting player.
-''' @param ctx Game context instance to initialize.
-''' @param boardWidth Number of columns (1 to 127); 0 selects GAME_BOARD_DEFAULT_MAX_X + 1.
-''' @param boardHeight Number of rows (1 to 255); 0 selects GAME_BOARD_DEFAULT_MAX_Y + 1.
-''' @param depth Search depth in plies; 0 selects GAME_SOLVER_DEFAULT_DEPTH.
-''' @note Raises _ERR_ILLEGAL_FUNCTION_CALL if boardWidth exceeds 127.
-SUB Game_Initialize (ctx AS Game, boardWidth AS _UNSIGNED _BYTE, boardHeight AS _UNSIGNED _BYTE, depth AS _UNSIGNED _BYTE)
-    IF boardWidth > __GAME_MAX_BOARD_WIDTH THEN ERROR _ERR_ILLEGAL_FUNCTION_CALL
-
-    IF boardWidth > 0 THEN
-        ctx.boardMaxX = boardWidth - 1
-    ELSE
-        ctx.boardMaxX = GAME_BOARD_DEFAULT_MAX_X
-    END IF
-
-    IF boardHeight > 0 THEN
-        ctx.boardMaxY = boardHeight - 1
-    ELSE
-        ctx.boardMaxY = GAME_BOARD_DEFAULT_MAX_Y
-    END IF
-
-    Game_Reset ctx
-    Game_SetSolverMaxDepth ctx, depth
-END SUB
-
 ''' @brief Gets the number of columns on the game board.
 ''' @param ctx Game context instance.
 ''' @return Board width in columns.
-FUNCTION Game_GetBoardWidth (ctx AS Game) AS _UNSIGNED _BYTE
-    Game_GetBoardWidth = ctx.boardMaxX + 1
+FUNCTION Game_GetBoardWidth (ctx AS Game) AS LONG
+    Game_GetBoardWidth = ctx.boardWidth
 END FUNCTION
 
 ''' @brief Gets the number of rows on the game board.
 ''' @param ctx Game context instance.
 ''' @return Board height in rows.
-FUNCTION Game_GetBoardHeight (ctx AS Game) AS _UNSIGNED _BYTE
-    Game_GetBoardHeight = ctx.boardMaxY + 1
+FUNCTION Game_GetBoardHeight (ctx AS Game) AS LONG
+    Game_GetBoardHeight = ctx.boardHeight
 END FUNCTION
 
 ''' @brief Gets the cell value at the specified column and row.
 ''' @param ctx Game context instance.
 ''' @param columnIndex Zero-based column index.
 ''' @param rowIndex Zero-based row index (0 is the bottom row).
-''' @return GAME_BOARD_PLAYER_NONE, _O, _X, _O_WIN, or _X_WIN; returns GAME_BOARD_PLAYER_NONE if out of range.
-FUNCTION Game_GetCell (ctx AS Game, columnIndex AS _UNSIGNED _BYTE, rowIndex AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
-    IF columnIndex > ctx.boardMaxX _ORELSE rowIndex > ctx.boardMaxY THEN EXIT FUNCTION
-    Game_GetCell = ctx.board(columnIndex * (ctx.boardMaxY + 1&) + rowIndex)
-END FUNCTION
+''' @return GAME_PLAYER_NONE, _O, _X, _O_WIN, or _X_WIN; returns GAME_PLAYER_NONE if out of range.
+FUNCTION Game_GetCell (ctx AS Game, columnIndex AS LONG, rowIndex AS LONG) AS _UNSIGNED _BYTE
+    IF columnIndex < 0 _ORELSE columnIndex >= ctx.boardWidth _ORELSE rowIndex < 0 _ORELSE rowIndex >= ctx.boardHeight THEN
+        EXIT FUNCTION
+    END IF
 
-''' @brief Gets the encoded move history string for the current game.
-''' @param ctx Game context instance.
-''' @return Raw move history bytes (one byte per played move).
-FUNCTION Game_GetMoveHistory (ctx AS Game) AS STRING
-    Game_GetMoveHistory = ctx.moveHistory
+    Game_GetCell = ctx.board(columnIndex * ctx.boardHeight + rowIndex)
 END FUNCTION
 
 ''' @brief Gets the total number of moves played in the current game.
 ''' @param ctx Game context instance.
-''' @return The number of moves played so far.
-FUNCTION Game_GetMoves (ctx AS Game) AS _UNSIGNED INTEGER
-    Game_GetMoves = ctx.moves
+''' @return Number of moves played so far.
+FUNCTION Game_GetMoveCount (ctx AS Game) AS LONG
+    Game_GetMoveCount = ctx.moveCount
 END FUNCTION
 
-''' @brief Checks whether a disc can be dropped into the specified column.
+''' @brief Gets the zero-based column played at the specified move index.
 ''' @param ctx Game context instance.
-''' @param columnIndex Zero-based column index.
-''' @return _TRUE if the column is in range and its top cell is empty, otherwise _FALSE.
-FUNCTION Game_IsValidMove (ctx AS Game, columnIndex AS _UNSIGNED _BYTE) AS _BYTE
-    DIM stride AS LONG
-
-    IF columnIndex > ctx.boardMaxX THEN EXIT FUNCTION
-    stride = ctx.boardMaxY + 1&
-    Game_IsValidMove = (ctx.board(columnIndex * stride + ctx.boardMaxY) = GAME_BOARD_PLAYER_NONE)
-END FUNCTION
-
-''' @brief Checks whether all columns on the board are completely filled.
-''' @param ctx Game context instance.
-''' @return _TRUE if the board has no empty top cells, otherwise _FALSE.
-FUNCTION Game_IsBoardFull (ctx AS Game) AS _BYTE
-    DIM AS LONG boardIdx, columnIndex, stride
-
-    stride = ctx.boardMaxY + 1&
-    boardIdx = ctx.boardMaxY
-
-    ' Simply check all top positions on the board
-    FOR columnIndex = 0 TO ctx.boardMaxX
-        IF ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE THEN EXIT FUNCTION
-        boardIdx = boardIdx + stride
-    NEXT columnIndex
-
-    Game_IsBoardFull = _TRUE
-END FUNCTION
-
-''' @brief Normalizes a player or marked-winning cell value to its base player constant.
-''' @param cellValue Cell constant read from ctx.board.
-''' @return GAME_BOARD_PLAYER_O, GAME_BOARD_PLAYER_X, or GAME_BOARD_PLAYER_NONE.
-FUNCTION __Game_NormalizePlayer (cellValue AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
-    IF cellValue = GAME_BOARD_PLAYER_O _ORELSE cellValue = GAME_BOARD_PLAYER_O_WIN THEN
-        __Game_NormalizePlayer = GAME_BOARD_PLAYER_O
-    ELSEIF cellValue = GAME_BOARD_PLAYER_X _ORELSE cellValue = GAME_BOARD_PLAYER_X_WIN THEN
-        __Game_NormalizePlayer = GAME_BOARD_PLAYER_X
-    ELSE
-        __Game_NormalizePlayer = GAME_BOARD_PLAYER_NONE
+''' @param moveIndex Zero-based move index (0 to Game_GetMoveCount(ctx) - 1).
+''' @return Zero-based column index, or GAME_INVALID_MOVE if moveIndex is out of range.
+FUNCTION Game_GetMoveAt (ctx AS Game, moveIndex AS LONG) AS LONG
+    IF moveIndex < 0 _ORELSE moveIndex >= ctx.moveCount THEN
+        Game_GetMoveAt = GAME_INVALID_MOVE
+        EXIT FUNCTION
     END IF
+
+    Game_GetMoveAt = ctx.moveHistory(moveIndex)
 END FUNCTION
-
-''' @brief Finds the winning player if four consecutive discs align.
-''' @param ctx Game context instance.
-''' @param markSpots _TRUE to mark the four winning cells with GAME_BOARD_PLAYER_WIN_OFFSET, otherwise _FALSE.
-''' @return GAME_BOARD_PLAYER_O, GAME_BOARD_PLAYER_X, or GAME_BOARD_PLAYER_NONE.
-''' @note Idempotent when called again after winning cells have already been marked.
-FUNCTION Game_GetWinner (ctx AS Game, markSpots AS _BYTE) AS _UNSIGNED _BYTE
-    DIM AS LONG boardIdx, columnIndex, diagDn1, diagDn2, diagDn3, diagUp1, diagUp2, diagUp3, maxX, maxY, rowIndex, stride, stride2, stride3
-    DIM AS _UNSIGNED _BYTE basePlayer, cell, winCell
-
-    maxX = ctx.boardMaxX
-    maxY = ctx.boardMaxY
-    stride = maxY + 1
-    stride2 = stride + stride
-    stride3 = stride2 + stride
-
-    ' Check horizontally (-)
-    FOR rowIndex = 0 TO maxY
-        boardIdx = rowIndex
-        FOR columnIndex = 0 TO maxX - 3
-            cell = ctx.board(boardIdx)
-            IF cell <> GAME_BOARD_PLAYER_NONE THEN
-                IF cell = ctx.board(boardIdx + stride) _ANDALSO cell = ctx.board(boardIdx + stride2) _ANDALSO cell = ctx.board(boardIdx + stride3) THEN
-                    basePlayer = __Game_NormalizePlayer(cell)
-                    Game_GetWinner = basePlayer
-
-                    IF markSpots THEN
-                        winCell = basePlayer + GAME_BOARD_PLAYER_WIN_OFFSET
-                        ctx.board(boardIdx) = winCell
-                        ctx.board(boardIdx + stride) = winCell
-                        ctx.board(boardIdx + stride2) = winCell
-                        ctx.board(boardIdx + stride3) = winCell
-                    END IF
-
-                    EXIT FUNCTION
-                END IF
-            END IF
-            boardIdx = boardIdx + stride
-        NEXT columnIndex
-    NEXT rowIndex
-
-    ' Check vertically (|)
-    FOR columnIndex = 0 TO maxX
-        boardIdx = columnIndex * stride
-        FOR rowIndex = 0 TO maxY - 3
-            cell = ctx.board(boardIdx)
-            IF cell <> GAME_BOARD_PLAYER_NONE THEN
-                IF cell = ctx.board(boardIdx + 1) _ANDALSO cell = ctx.board(boardIdx + 2) _ANDALSO cell = ctx.board(boardIdx + 3) THEN
-                    basePlayer = __Game_NormalizePlayer(cell)
-                    Game_GetWinner = basePlayer
-
-                    IF markSpots THEN
-                        winCell = basePlayer + GAME_BOARD_PLAYER_WIN_OFFSET
-                        ctx.board(boardIdx) = winCell
-                        ctx.board(boardIdx + 1) = winCell
-                        ctx.board(boardIdx + 2) = winCell
-                        ctx.board(boardIdx + 3) = winCell
-                    END IF
-
-                    EXIT FUNCTION
-                END IF
-            END IF
-            boardIdx = boardIdx + 1
-        NEXT rowIndex
-    NEXT columnIndex
-
-    diagUp1 = stride + 1
-    diagUp2 = diagUp1 + diagUp1
-    diagUp3 = diagUp2 + diagUp1
-
-    ' Check diagonally (/)
-    FOR rowIndex = 0 TO maxY - 3
-        boardIdx = rowIndex
-        FOR columnIndex = 0 TO maxX - 3
-            cell = ctx.board(boardIdx)
-            IF cell <> GAME_BOARD_PLAYER_NONE THEN
-                IF cell = ctx.board(boardIdx + diagUp1) _ANDALSO cell = ctx.board(boardIdx + diagUp2) _ANDALSO cell = ctx.board(boardIdx + diagUp3) THEN
-                    basePlayer = __Game_NormalizePlayer(cell)
-                    Game_GetWinner = basePlayer
-
-                    IF markSpots THEN
-                        winCell = basePlayer + GAME_BOARD_PLAYER_WIN_OFFSET
-                        ctx.board(boardIdx) = winCell
-                        ctx.board(boardIdx + diagUp1) = winCell
-                        ctx.board(boardIdx + diagUp2) = winCell
-                        ctx.board(boardIdx + diagUp3) = winCell
-                    END IF
-
-                    EXIT FUNCTION
-                END IF
-            END IF
-            boardIdx = boardIdx + stride
-        NEXT columnIndex
-    NEXT rowIndex
-
-    diagDn1 = stride - 1
-    diagDn2 = diagDn1 + diagDn1
-    diagDn3 = diagDn2 + diagDn1
-
-    ' Check diagonally (\)
-    FOR rowIndex = 0 TO maxY - 3
-        boardIdx = maxX * stride + rowIndex
-        FOR columnIndex = maxX TO 3 STEP -1
-            cell = ctx.board(boardIdx)
-            IF cell <> GAME_BOARD_PLAYER_NONE THEN
-                IF cell = ctx.board(boardIdx - diagDn1) _ANDALSO cell = ctx.board(boardIdx - diagDn2) _ANDALSO cell = ctx.board(boardIdx - diagDn3) THEN
-                    basePlayer = __Game_NormalizePlayer(cell)
-                    Game_GetWinner = basePlayer
-
-                    IF markSpots THEN
-                        winCell = basePlayer + GAME_BOARD_PLAYER_WIN_OFFSET
-                        ctx.board(boardIdx) = winCell
-                        ctx.board(boardIdx - diagDn1) = winCell
-                        ctx.board(boardIdx - diagDn2) = winCell
-                        ctx.board(boardIdx - diagDn3) = winCell
-                    END IF
-
-                    EXIT FUNCTION
-                END IF
-            END IF
-            boardIdx = boardIdx - stride
-        NEXT columnIndex
-    NEXT rowIndex
-
-    Game_GetWinner = GAME_BOARD_PLAYER_NONE
-END FUNCTION
-
-''' @brief Drops a disc for the specified player into a column without updating move history.
-''' @param ctx Game context instance.
-''' @param columnIndex Zero-based column index.
-''' @param player GAME_BOARD_PLAYER_O or GAME_BOARD_PLAYER_X.
-''' @return _TRUE if the move was placed on the board, otherwise _FALSE.
-FUNCTION __Game_MakeMove (ctx AS Game, columnIndex AS _UNSIGNED _BYTE, player AS _UNSIGNED _BYTE) AS _BYTE
-    DIM AS LONG boardIdx, rowIndex
-
-    IF Game_IsValidMove(ctx, columnIndex) THEN
-        boardIdx = columnIndex * (ctx.boardMaxY + 1&)
-        FOR rowIndex = 0 TO ctx.boardMaxY
-            IF ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE THEN
-                ctx.board(boardIdx) = player
-                __Game_MakeMove = _TRUE
-                EXIT FUNCTION
-            END IF
-            boardIdx = boardIdx + 1
-        NEXT rowIndex
-    END IF
-END FUNCTION
-
-''' @brief Removes the topmost disc from the specified column without updating move history.
-''' @param ctx Game context instance.
-''' @param columnIndex Zero-based column index.
-''' @note Raises _ERR_INTERNAL_ERROR if the column is empty.
-SUB __Game_UndoColumnMove (ctx AS Game, columnIndex AS _UNSIGNED _BYTE)
-    DIM AS LONG boardIdx, rowIndex
-
-    boardIdx = columnIndex * (ctx.boardMaxY + 1&) + ctx.boardMaxY
-    FOR rowIndex = ctx.boardMaxY TO 0 STEP -1
-        IF ctx.board(boardIdx) <> GAME_BOARD_PLAYER_NONE THEN
-            ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE
-            EXIT SUB
-        END IF
-        boardIdx = boardIdx - 1
-    NEXT rowIndex
-
-    ERROR _ERR_INTERNAL_ERROR ' game logic screwed?
-END SUB
-
-''' @brief Drops a disc for the current player into the specified column and switches turns.
-''' @param ctx Game context instance.
-''' @param columnIndex Zero-based column index.
-''' @return _TRUE if the move was valid and applied, otherwise _FALSE.
-FUNCTION Game_PlayMove (ctx AS Game, columnIndex AS _UNSIGNED _BYTE) AS _BYTE
-    IF __Game_MakeMove(ctx, columnIndex, ctx.player) THEN
-        ctx.moves = ctx.moves + 1
-        ctx.moveHistory = ctx.moveHistory + CHR$(ctx.player + columnIndex)
-        ctx.player = Game_GetOpponent(ctx.player)
-        Game_PlayMove = _TRUE
-    END IF
-END FUNCTION
-
-''' @brief Undoes the most recent move and switches back to the previous player.
-''' @param ctx Game context instance.
-''' @note Has no effect when no moves have been played.
-SUB Game_UndoMove (ctx AS Game)
-    IF ctx.moves > 0 _ANDALSO LEN(ctx.moveHistory) > 0 THEN
-        ctx.player = Game_GetOpponent(ctx.player)
-        ' Recover the column from the saved byte: 129 - 129 = 0, 130 - 129 = 1, 1 - 1 = 0, etc.
-        __Game_UndoColumnMove ctx, ASC(ctx.moveHistory, LEN(ctx.moveHistory)) - ctx.player
-        ctx.moveHistory = LEFT$(ctx.moveHistory, LEN(ctx.moveHistory) - 1)
-        ctx.moves = ctx.moves - 1
-    END IF
-END SUB
 
 ''' @brief Gets the player whose turn it is to move.
 ''' @param ctx Game context instance.
-''' @return GAME_BOARD_PLAYER_O or GAME_BOARD_PLAYER_X.
+''' @return GAME_PLAYER_O or GAME_PLAYER_X.
 FUNCTION Game_GetPlayer (ctx AS Game) AS _UNSIGNED _BYTE
     Game_GetPlayer = ctx.player
 END FUNCTION
 
-''' @brief Returns the opposing player identifier for a given player.
-''' @param player GAME_BOARD_PLAYER_O or GAME_BOARD_PLAYER_X.
+''' @brief Returns the opposing player constant for a given player.
+''' @param player GAME_PLAYER_O or GAME_PLAYER_X.
 ''' @return The opposing player constant.
-''' @note Raises _ERR_INTERNAL_ERROR if player is not a valid player constant.
+''' @note Raises _ERR_ILLEGAL_FUNCTION_CALL if player is not GAME_PLAYER_O or GAME_PLAYER_X.
 FUNCTION Game_GetOpponent (player AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
-    IF player = GAME_BOARD_PLAYER_O _ORELSE player = GAME_BOARD_PLAYER_X THEN
-        Game_GetOpponent = GAME_BOARD_PLAYER_O + GAME_BOARD_PLAYER_X - player
+    IF player = GAME_PLAYER_O _ORELSE player = GAME_PLAYER_X THEN
+        Game_GetOpponent = player XOR __GAME_PLAYER_BASE_MASK
     ELSE
-        ERROR _ERR_INTERNAL_ERROR
+        ERROR _ERR_ILLEGAL_FUNCTION_CALL
     END IF
+END FUNCTION
+
+''' @brief Checks whether a disc can legally be dropped into the specified column.
+''' @param ctx Game context instance.
+''' @param columnIndex Zero-based column index.
+''' @return _TRUE if the game is not over, columnIndex is in range, and the column is not full; otherwise _FALSE.
+FUNCTION Game_IsValidMove (ctx AS Game, columnIndex AS LONG) AS _BYTE
+    IF Game_IsGameOver(ctx) THEN EXIT FUNCTION
+    IF columnIndex < 0 _ORELSE columnIndex >= ctx.boardWidth THEN EXIT FUNCTION
+    Game_IsValidMove = (ctx.colHeights(columnIndex) < ctx.boardHeight)
+END FUNCTION
+
+''' @brief Checks whether every cell on the board is occupied.
+''' @param ctx Game context instance.
+''' @return _TRUE if all columns are full, otherwise _FALSE.
+FUNCTION Game_IsBoardFull (ctx AS Game) AS _BYTE
+    Game_IsBoardFull = (ctx.moveCount >= ctx.maxCells)
+END FUNCTION
+
+''' @brief Checks whether the game has ended in a win or a full-board draw.
+''' @param ctx Game context instance.
+''' @return _TRUE if a winner exists or the board is full, otherwise _FALSE.
+FUNCTION Game_IsGameOver (ctx AS Game) AS _BYTE
+    Game_IsGameOver = (ctx.winner <> GAME_PLAYER_NONE _ORELSE ctx.moveCount >= ctx.maxCells)
+END FUNCTION
+
+''' @brief Gets the winning player for the current game in O(1) time without mutating the board.
+''' @param ctx Game context instance.
+''' @return GAME_PLAYER_O, GAME_PLAYER_X, or GAME_PLAYER_NONE.
+FUNCTION Game_GetWinner (ctx AS Game) AS _UNSIGNED _BYTE
+    Game_GetWinner = ctx.winner
+END FUNCTION
+
+''' @brief Drops a disc for the current player into columnIndex, updates winner state, and switches turns.
+''' @param ctx Game context instance.
+''' @param columnIndex Zero-based column index.
+''' @return _TRUE if the move was legal and applied, otherwise _FALSE.
+FUNCTION Game_PlayMove (ctx AS Game, columnIndex AS LONG) AS _BYTE
+    DIM AS LONG boardIdx, rowIndex
+
+    IF NOT Game_IsValidMove(ctx, columnIndex) THEN EXIT FUNCTION
+
+    rowIndex = ctx.colHeights(columnIndex)
+    boardIdx = columnIndex * ctx.boardHeight + rowIndex
+
+    ctx.board(boardIdx) = ctx.player
+    ctx.colHeights(columnIndex) = rowIndex + 1
+    ctx.moveHistory(ctx.moveCount) = columnIndex
+    ctx.moveCount = ctx.moveCount + 1
+
+    IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, ctx.player) THEN
+        ctx.winner = ctx.player
+    END IF
+
+    ctx.player = ctx.player XOR __GAME_PLAYER_BASE_MASK
+    Game_PlayMove = _TRUE
+END FUNCTION
+
+''' @brief Undoes the most recent move, clears any winning marks, and restores the previous player.
+''' @param ctx Game context instance.
+''' @note Has no effect when no moves have been played.
+SUB Game_UndoMove (ctx AS Game)
+    DIM AS LONG boardIdx, columnIndex, rowIndex
+
+    IF ctx.moveCount <= 0 THEN EXIT SUB
+
+    IF ctx.winMarked THEN
+        FOR boardIdx = 0 TO ctx.maxCells - 1
+            ctx.board(boardIdx) = ctx.board(boardIdx) AND __GAME_PLAYER_BASE_MASK
+        NEXT boardIdx
+        ctx.winMarked = _FALSE
+    END IF
+
+    ctx.moveCount = ctx.moveCount - 1
+    columnIndex = ctx.moveHistory(ctx.moveCount)
+    rowIndex = ctx.colHeights(columnIndex) - 1
+
+    ctx.colHeights(columnIndex) = rowIndex
+    ctx.board(columnIndex * ctx.boardHeight + rowIndex) = GAME_PLAYER_NONE
+    ctx.winner = GAME_PLAYER_NONE
+    ctx.player = ctx.player XOR __GAME_PLAYER_BASE_MASK
+END SUB
+
+''' @brief Marks all contiguous discs along a winning axis through (columnIndex, rowIndex).
+''' @param ctx Game context instance.
+''' @param columnIndex Column index of the winning disc.
+''' @param rowIndex Row index of the winning disc.
+''' @param boardIdx Flattened 1D index of the winning disc.
+''' @param player Winning player constant (GAME_PLAYER_O or GAME_PLAYER_X).
+''' @param colStep Column delta per step.
+''' @param rowStep Row delta per step.
+''' @param idxStep Flattened 1D index delta per step.
+SUB __Game_MarkAxisIfWinning (ctx AS Game, columnIndex AS LONG, rowIndex AS LONG, boardIdx AS LONG, player AS _UNSIGNED _BYTE, colStep AS LONG, rowStep AS LONG, idxStep AS LONG)
+    DIM AS LONG col, count, idx, row
+    DIM winCell AS _UNSIGNED _BYTE
+
+    count = 1
+    col = columnIndex - colStep
+    row = rowIndex - rowStep
+    idx = boardIdx - idxStep
+    WHILE col >= 0 _ANDALSO col < ctx.boardWidth _ANDALSO row >= 0 _ANDALSO row < ctx.boardHeight _ANDALSO (ctx.board(idx) AND __GAME_PLAYER_BASE_MASK) = player
+        count = count + 1
+        col = col - colStep
+        row = row - rowStep
+        idx = idx - idxStep
+    WEND
+
+    col = columnIndex + colStep
+    row = rowIndex + rowStep
+    idx = boardIdx + idxStep
+    WHILE col >= 0 _ANDALSO col < ctx.boardWidth _ANDALSO row >= 0 _ANDALSO row < ctx.boardHeight _ANDALSO (ctx.board(idx) AND __GAME_PLAYER_BASE_MASK) = player
+        count = count + 1
+        col = col + colStep
+        row = row + rowStep
+        idx = idx + idxStep
+    WEND
+
+    IF count < __GAME_CONNECT_COUNT THEN EXIT SUB
+
+    winCell = player OR GAME_PLAYER_WIN_FLAG
+    ctx.board(boardIdx) = winCell
+
+    col = columnIndex - colStep
+    row = rowIndex - rowStep
+    idx = boardIdx - idxStep
+    WHILE col >= 0 _ANDALSO col < ctx.boardWidth _ANDALSO row >= 0 _ANDALSO row < ctx.boardHeight _ANDALSO (ctx.board(idx) AND __GAME_PLAYER_BASE_MASK) = player
+        ctx.board(idx) = winCell
+        col = col - colStep
+        row = row - rowStep
+        idx = idx - idxStep
+    WEND
+
+    col = columnIndex + colStep
+    row = rowIndex + rowStep
+    idx = boardIdx + idxStep
+    WHILE col >= 0 _ANDALSO col < ctx.boardWidth _ANDALSO row >= 0 _ANDALSO row < ctx.boardHeight _ANDALSO (ctx.board(idx) AND __GAME_PLAYER_BASE_MASK) = player
+        ctx.board(idx) = winCell
+        col = col + colStep
+        row = row + rowStep
+        idx = idx + idxStep
+    WEND
+END SUB
+
+''' @brief Marks the winning alignment of discs on the board with GAME_PLAYER_WIN_FLAG.
+''' @param ctx Game context instance.
+''' @return _TRUE if a winning line was marked (or already marked), otherwise _FALSE.
+''' @note Idempotent; calling Game_UndoMove removes the marks automatically.
+FUNCTION Game_MarkWinningLine (ctx AS Game) AS _BYTE
+    DIM AS LONG boardIdx, columnIndex, rowIndex, stride
+
+    IF ctx.winner = GAME_PLAYER_NONE _ORELSE ctx.moveCount <= 0 THEN EXIT FUNCTION
+    IF ctx.winMarked THEN
+        Game_MarkWinningLine = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    columnIndex = ctx.moveHistory(ctx.moveCount - 1)
+    rowIndex = ctx.colHeights(columnIndex) - 1
+    stride = ctx.boardHeight
+    boardIdx = columnIndex * stride + rowIndex
+
+    __Game_MarkAxisIfWinning ctx, columnIndex, rowIndex, boardIdx, ctx.winner, 1, 0, stride
+    __Game_MarkAxisIfWinning ctx, columnIndex, rowIndex, boardIdx, ctx.winner, 0, 1, 1
+    __Game_MarkAxisIfWinning ctx, columnIndex, rowIndex, boardIdx, ctx.winner, 1, 1, stride + 1
+    __Game_MarkAxisIfWinning ctx, columnIndex, rowIndex, boardIdx, ctx.winner, 1, -1, stride - 1
+
+    ctx.winMarked = _TRUE
+    Game_MarkWinningLine = _TRUE
 END FUNCTION
 
 ''' @brief Gets the number of search nodes visited by the most recent Game_GetBestMove call.
@@ -402,7 +354,7 @@ END FUNCTION
 
 ''' @brief Gets the root evaluation score produced by the most recent Game_GetBestMove call.
 ''' @param ctx Game context instance.
-''' @return Score from the perspective of the searched player.
+''' @return Evaluation score from the searched player's perspective.
 FUNCTION Game_GetLastScore (ctx AS Game) AS LONG
     Game_GetLastScore = ctx.lastScore
 END FUNCTION
@@ -412,6 +364,16 @@ END FUNCTION
 ''' @return Space-separated 1-based column sequence representing the principal variation.
 FUNCTION Game_GetLastPV (ctx AS Game) AS STRING
     Game_GetLastPV = ctx.lastPv
+END FUNCTION
+
+''' @brief Returns and clears the latest single-slot status message produced by the engine.
+''' @param ctx Game context instance.
+''' @return Latest log message, or an empty string if none is pending.
+FUNCTION Game_GetEngineLog (ctx AS Game) AS STRING
+    IF LEN(ctx.engineLog) > 0 THEN
+        Game_GetEngineLog = ctx.engineLog
+        ctx.engineLog = _STR_EMPTY
+    END IF
 END FUNCTION
 
 ''' @brief Generates the next deterministic 64-bit value using SplitMix64 without touching RND state.
@@ -427,27 +389,23 @@ FUNCTION __Game_NextHashKey (seedState AS _UNSIGNED _INTEGER64) AS _UNSIGNED _IN
     __Game_NextHashKey = mixValue XOR _SHR(mixValue, 31)
 END FUNCTION
 
-''' @brief Lazily allocates and initializes 1D Zobrist keys and transposition table buffers for the context's board size.
+''' @brief Lazily allocates and initializes 1D Zobrist keys and transposition table buffers for the board size.
 ''' @param ctx Game context instance.
 SUB __Game_EnsureSolverTables (ctx AS Game)
-    DIM AS LONG keyIndex, maxCells, maxX, maxY, totalKeys
+    DIM AS LONG keyIndex, totalKeys
     DIM seedState AS _UNSIGNED _INTEGER64
 
-    maxX = ctx.boardMaxX
-    maxY = ctx.boardMaxY
-
-    IF UBOUND(ctx.ttFlags) = __GAME_TT_MASK _ANDALSO ctx.ttBoardMaxX = maxX _ANDALSO ctx.ttBoardMaxY = maxY THEN
+    IF UBOUND(ctx.ttFlags) = __GAME_TT_MASK _ANDALSO ctx.ttBoardWidth = ctx.boardWidth _ANDALSO ctx.ttBoardHeight = ctx.boardHeight THEN
         EXIT SUB
     END IF
 
-    maxCells = (maxX + 1) * (maxY + 1)
-    totalKeys = maxCells * 2
+    totalKeys = ctx.maxCells * 2
 
     REDIM ctx.ttKeys(0 TO __GAME_TT_MASK) AS _UNSIGNED _INTEGER64
     REDIM ctx.ttScores(0 TO __GAME_TT_MASK) AS LONG
-    REDIM ctx.ttDepths(0 TO __GAME_TT_MASK) AS _UNSIGNED _BYTE
+    REDIM ctx.ttDepths(0 TO __GAME_TT_MASK) AS LONG
     REDIM ctx.ttFlags(0 TO __GAME_TT_MASK) AS _UNSIGNED _BYTE
-    REDIM ctx.ttBestMoves(0 TO __GAME_TT_MASK) AS _UNSIGNED _BYTE
+    REDIM ctx.ttBestMoves(0 TO __GAME_TT_MASK) AS LONG
     REDIM ctx.zobrist(0 TO totalKeys - 1) AS _UNSIGNED _INTEGER64
 
     seedState = __GAME_ZOBRIST_SEED
@@ -455,8 +413,8 @@ SUB __Game_EnsureSolverTables (ctx AS Game)
         ctx.zobrist(keyIndex) = __Game_NextHashKey(seedState)
     NEXT keyIndex
 
-    ctx.ttBoardMaxX = maxX
-    ctx.ttBoardMaxY = maxY
+    ctx.ttBoardWidth = ctx.boardWidth
+    ctx.ttBoardHeight = ctx.boardHeight
 END SUB
 
 ''' @brief Populates center-first column ordering for the context's board width.
@@ -464,7 +422,7 @@ END SUB
 SUB __Game_BuildMoveOrder (ctx AS Game)
     DIM AS LONG centerCol, colDist, maxX, orderIdx
 
-    maxX = ctx.boardMaxX
+    maxX = ctx.boardWidth - 1
     REDIM ctx.moveOrder(0 TO maxX) AS LONG
 
     centerCol = maxX \ 2
@@ -487,63 +445,41 @@ SUB __Game_BuildMoveOrder (ctx AS Game)
     WEND
 END SUB
 
-''' @brief Synchronizes solver column heights, move order, TT tables, and computes the root Zobrist hash.
+''' @brief Ensures solver tables are ready and computes the Zobrist hash of the current board and turn.
 ''' @param ctx Game context instance.
-''' @param player Side to move at the root position.
-''' @param discCount Receives the total number of discs counted from the column heights.
 ''' @return Zobrist hash for the current board and side to move.
-FUNCTION __Game_PrepareSolverState (ctx AS Game, player AS _UNSIGNED _BYTE, discCount AS LONG) AS _UNSIGNED _INTEGER64
-    DIM AS LONG boardIdx, colBase, colHeight, columnIndex, maxCells, maxX, maxY, rowIndex, stride
-    DIM cellValue AS _UNSIGNED _BYTE
+FUNCTION __Game_ComputeBoardHash (ctx AS Game) AS _UNSIGNED _INTEGER64
+    DIM AS LONG boardIdx, maxCells
+    DIM basePlayer AS _UNSIGNED _BYTE
     DIM boardHash AS _UNSIGNED _INTEGER64
 
-    maxX = ctx.boardMaxX
-    maxY = ctx.boardMaxY
-    stride = maxY + 1
-    maxCells = (maxX + 1) * stride
-
-    IF UBOUND(ctx.colHeights) <> maxX THEN REDIM ctx.colHeights(0 TO maxX) AS LONG
-    IF UBOUND(ctx.moveOrder) <> maxX THEN __Game_BuildMoveOrder ctx
     __Game_EnsureSolverTables ctx
+    maxCells = ctx.maxCells
 
-    discCount = 0
-    FOR columnIndex = 0 TO maxX
-        colBase = columnIndex * stride
-        colHeight = 0
-        FOR rowIndex = maxY TO 0 STEP -1
-            boardIdx = colBase + rowIndex
-            cellValue = ctx.board(boardIdx)
-            IF cellValue <> GAME_BOARD_PLAYER_NONE THEN
-                IF colHeight = 0 THEN colHeight = rowIndex + 1
-                IF cellValue = GAME_BOARD_PLAYER_O _ORELSE cellValue = GAME_BOARD_PLAYER_O_WIN THEN
-                    boardHash = boardHash XOR ctx.zobrist(boardIdx)
-                ELSEIF cellValue = GAME_BOARD_PLAYER_X _ORELSE cellValue = GAME_BOARD_PLAYER_X_WIN THEN
-                    boardHash = boardHash XOR ctx.zobrist(boardIdx + maxCells)
-                END IF
-            END IF
-        NEXT rowIndex
+    FOR boardIdx = 0 TO maxCells - 1
+        basePlayer = ctx.board(boardIdx) AND __GAME_PLAYER_BASE_MASK
+        IF basePlayer <> GAME_PLAYER_NONE THEN
+            boardHash = boardHash XOR ctx.zobrist(boardIdx + (basePlayer - 1&) * maxCells)
+        END IF
+    NEXT boardIdx
 
-        ctx.colHeights(columnIndex) = colHeight
-        discCount = discCount + colHeight
-    NEXT columnIndex
-
-    IF player = GAME_BOARD_PLAYER_X THEN boardHash = boardHash XOR __GAME_ZOBRIST_SIDE
-    __Game_PrepareSolverState = boardHash
+    IF ctx.player = GAME_PLAYER_X THEN boardHash = boardHash XOR __GAME_ZOBRIST_SIDE
+    __Game_ComputeBoardHash = boardHash
 END FUNCTION
 
-''' @brief Checks whether the disc placed at (columnIndex, rowIndex) forms a winning line of four.
+''' @brief Checks whether the disc at (columnIndex, rowIndex) forms a winning line of four or more.
 ''' @param ctx Game context instance.
 ''' @param columnIndex Zero-based column index of the placed disc.
 ''' @param rowIndex Zero-based row index of the placed disc.
-''' @param boardIdx Flattened 1D index (columnIndex * stride + rowIndex).
-''' @param stride Number of rows per column (boardMaxY + 1).
-''' @param player Player identifier stored at boardIdx.
+''' @param boardIdx Flattened 1D index (columnIndex * ctx.boardHeight + rowIndex).
+''' @param player Player constant stored at boardIdx (GAME_PLAYER_O or GAME_PLAYER_X).
 ''' @return _TRUE if four or more consecutive discs belong to player through this cell, otherwise _FALSE.
-FUNCTION __Game_IsWinningMove (ctx AS Game, columnIndex AS LONG, rowIndex AS LONG, boardIdx AS LONG, stride AS LONG, player AS _UNSIGNED _BYTE) AS _BYTE
-    DIM AS LONG col, count, diagDn, diagUp, idx, maxX, maxY, row
+FUNCTION __Game_IsWinningMove (ctx AS Game, columnIndex AS LONG, rowIndex AS LONG, boardIdx AS LONG, player AS _UNSIGNED _BYTE) AS _BYTE
+    DIM AS LONG col, count, diagDn, diagUp, idx, maxX, maxY, row, stride
 
-    maxX = ctx.boardMaxX
-    maxY = ctx.boardMaxY
+    stride = ctx.boardHeight
+    maxX = ctx.boardWidth - 1
+    maxY = stride - 1
 
     ' Vertical check (only downward since the new disc sits at the top of its column)
     IF rowIndex >= 3 THEN
@@ -633,17 +569,17 @@ END FUNCTION
 ''' @brief Evaluates the board by scoring unblocked four-cell windows and center-column control.
 ''' @param ctx Game context instance.
 ''' @param player Player for whom to score the board.
-''' @param stride Number of rows per column (boardMaxY + 1).
 ''' @return Net heuristic board score relative to the opponent.
-FUNCTION __Game_EvaluateBoard (ctx AS Game, player AS _UNSIGNED _BYTE, stride AS LONG) AS LONG
-    DIM AS LONG boardIdx, centerBase, columnIndex, diagDn1, diagDn2, diagDn3, diagUp1, diagUp2, diagUp3, maxX, maxY, opponentCount, playerCount, rowIndex, score, stride2, stride3
+FUNCTION __Game_EvaluateBoard (ctx AS Game, player AS _UNSIGNED _BYTE) AS LONG
+    DIM AS LONG boardIdx, centerBase, columnIndex, diagDn1, diagDn2, diagDn3, diagUp1, diagUp2, diagUp3, maxX, maxY, opponentCount, playerCount, rowIndex, score, stride, stride2, stride3
     DIM AS _UNSIGNED _BYTE cellValue, opponent
 
-    maxX = ctx.boardMaxX
-    maxY = ctx.boardMaxY
+    stride = ctx.boardHeight
+    maxX = ctx.boardWidth - 1
+    maxY = stride - 1
     stride2 = stride + stride
     stride3 = stride2 + stride
-    opponent = Game_GetOpponent(player)
+    opponent = player XOR __GAME_PLAYER_BASE_MASK
 
     ' Favor discs in the center column since they participate in the most alignments
     centerBase = (maxX \ 2) * stride
@@ -903,16 +839,15 @@ END FUNCTION
 ''' @param betaScore Upper bound of the search window.
 ''' @param player Player to move at the current search node.
 ''' @param discCount Total number of discs currently on the board.
-''' @param maxCells Total number of cells on the board.
-''' @param stride Number of rows per column (boardMaxY + 1).
 ''' @param boardHash Zobrist hash of the current board and side to move.
 ''' @return Heuristic or ply-adjusted terminal score from player's perspective.
-FUNCTION __Game_NegamaxAlphaBeta (ctx AS Game, depth AS _UNSIGNED _BYTE, ply AS LONG, alphaScore AS LONG, betaScore AS LONG, player AS _UNSIGNED _BYTE, discCount AS LONG, maxCells AS LONG, stride AS LONG, boardHash AS _UNSIGNED _INTEGER64) AS LONG
-    DIM AS LONG bestScore, boardIdx, columnIndex, maxX, maxY, origAlpha, origBeta, rowIndex, score, stepIdx, storeScore, ttIdx, ttScore, zobristBase
-    DIM AS _UNSIGNED _BYTE bestMove, opponent, ttFlag, ttMove
+FUNCTION __Game_NegamaxAlphaBeta (ctx AS Game, depth AS LONG, ply AS LONG, alphaScore AS LONG, betaScore AS LONG, player AS _UNSIGNED _BYTE, discCount AS LONG, boardHash AS _UNSIGNED _INTEGER64) AS LONG
+    DIM AS LONG bestMove, bestScore, boardIdx, columnIndex, maxCells, maxX, maxY, origAlpha, origBeta, rowIndex, score, stepIdx, storeScore, stride, ttIdx, ttMove, ttScore, zobristBase
+    DIM AS _UNSIGNED _BYTE opponent, ttFlag
     DIM childHash AS _UNSIGNED _INTEGER64
 
     ctx.lastNodes = ctx.lastNodes + 1
+    maxCells = ctx.maxCells
 
     IF discCount >= maxCells THEN
         __Game_NegamaxAlphaBeta = 0
@@ -923,7 +858,7 @@ FUNCTION __Game_NegamaxAlphaBeta (ctx AS Game, depth AS _UNSIGNED _BYTE, ply AS 
     origBeta = betaScore
     ttIdx = boardHash AND __GAME_TT_MASK
     ttFlag = ctx.ttFlags(ttIdx)
-    ttMove = __GAME_TT_NO_MOVE
+    ttMove = GAME_INVALID_MOVE
 
     IF ttFlag <> __GAME_TT_EMPTY _ANDALSO ctx.ttKeys(ttIdx) = boardHash THEN
         ttMove = ctx.ttBestMoves(ttIdx)
@@ -949,26 +884,22 @@ FUNCTION __Game_NegamaxAlphaBeta (ctx AS Game, depth AS _UNSIGNED _BYTE, ply AS 
     END IF
 
     IF depth = 0 THEN
-        __Game_NegamaxAlphaBeta = __Game_EvaluateBoard(ctx, player, stride)
+        __Game_NegamaxAlphaBeta = __Game_EvaluateBoard(ctx, player)
         EXIT FUNCTION
     END IF
 
-    maxX = ctx.boardMaxX
-    maxY = ctx.boardMaxY
-    opponent = Game_GetOpponent(player)
-    IF player = GAME_BOARD_PLAYER_O THEN
-        zobristBase = 0
-    ELSE
-        zobristBase = maxCells
-    END IF
-
-    bestScore = -GAME_SOLVER_INFINITY
-    bestMove = __GAME_TT_NO_MOVE
+    stride = ctx.boardHeight
+    maxX = ctx.boardWidth - 1
+    maxY = stride - 1
+    opponent = player XOR __GAME_PLAYER_BASE_MASK
+    zobristBase = (player - 1&) * maxCells
+    bestScore = -__GAME_SOLVER_INFINITY
+    bestMove = GAME_INVALID_MOVE
 
     ' Try the transposition-table move first, then center-first move ordering.
     FOR stepIdx = -1 TO maxX
         IF stepIdx = -1 THEN
-            IF ttMove > maxX THEN _CONTINUE
+            IF ttMove < 0 _ORELSE ttMove > maxX THEN _CONTINUE
             columnIndex = ttMove
         ELSE
             columnIndex = ctx.moveOrder(stepIdx)
@@ -981,8 +912,8 @@ FUNCTION __Game_NegamaxAlphaBeta (ctx AS Game, depth AS _UNSIGNED _BYTE, ply AS 
             ctx.board(boardIdx) = player
             ctx.colHeights(columnIndex) = rowIndex + 1
 
-            IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, stride, player) THEN
-                ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE
+            IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, player) THEN
+                ctx.board(boardIdx) = GAME_PLAYER_NONE
                 ctx.colHeights(columnIndex) = rowIndex
                 bestScore = __GAME_SOLVER_WIN_SCORE - (ply + 1)
 
@@ -999,12 +930,12 @@ FUNCTION __Game_NegamaxAlphaBeta (ctx AS Game, depth AS _UNSIGNED _BYTE, ply AS 
             END IF
 
             childHash = boardHash XOR ctx.zobrist(boardIdx + zobristBase) XOR __GAME_ZOBRIST_SIDE
-            score = -__Game_NegamaxAlphaBeta(ctx, depth - 1, ply + 1, -betaScore, -alphaScore, opponent, discCount + 1, maxCells, stride, childHash)
+            score = -__Game_NegamaxAlphaBeta(ctx, depth - 1, ply + 1, -betaScore, -alphaScore, opponent, discCount + 1, childHash)
 
-            ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE
+            ctx.board(boardIdx) = GAME_PLAYER_NONE
             ctx.colHeights(columnIndex) = rowIndex
 
-            IF bestMove = __GAME_TT_NO_MOVE _ORELSE score > bestScore THEN
+            IF bestMove = GAME_INVALID_MOVE _ORELSE score > bestScore THEN
                 bestScore = score
                 bestMove = columnIndex
             END IF
@@ -1014,7 +945,7 @@ FUNCTION __Game_NegamaxAlphaBeta (ctx AS Game, depth AS _UNSIGNED _BYTE, ply AS 
         END IF
     NEXT stepIdx
 
-    IF bestMove <> __GAME_TT_NO_MOVE THEN
+    IF bestMove <> GAME_INVALID_MOVE THEN
         IF ttFlag = __GAME_TT_EMPTY _ORELSE ctx.ttKeys(ttIdx) = boardHash _ORELSE depth >= ctx.ttDepths(ttIdx) THEN
             storeScore = bestScore
             IF storeScore > __GAME_SOLVER_MATE_THRESHOLD THEN
@@ -1043,29 +974,28 @@ END FUNCTION
 
 ''' @brief Extracts a space-separated 1-based principal variation line by walking transposition table moves.
 ''' @param ctx Game context instance.
-''' @param rootPlayer Side to move at the root position.
 ''' @param rootMove Best column chosen at the root.
 ''' @param maxLen Maximum PV length in plies.
-''' @param discCount Initial disc count on the board.
-''' @param maxCells Total cells on the board.
-''' @param stride Number of rows per column (boardMaxY + 1).
 ''' @param rootHash Zobrist hash of the root position.
 ''' @return Principal variation string with 1-based column indices.
-FUNCTION __Game_ExtractPV (ctx AS Game, rootPlayer AS _UNSIGNED _BYTE, rootMove AS _UNSIGNED _BYTE, maxLen AS LONG, discCount AS LONG, maxCells AS LONG, stride AS LONG, rootHash AS _UNSIGNED _INTEGER64) AS STRING
-    DIM AS LONG boardIdx, columnIndex, currentDiscs, maxX, maxY, rowIndex, stepIdx, ttIdx, undoCount, zobristBase
+FUNCTION __Game_ExtractPV (ctx AS Game, rootMove AS LONG, maxLen AS LONG, rootHash AS _UNSIGNED _INTEGER64) AS STRING
+    DIM AS LONG boardIdx, columnIndex, currentDiscs, maxCells, maxX, maxY, rowIndex, stepIdx, stride, ttIdx, undoCount, zobristBase
     DIM AS _UNSIGNED _BYTE currentPlayer
     DIM currentHash AS _UNSIGNED _INTEGER64
     DIM pvText AS STRING
 
-    maxX = ctx.boardMaxX
-    maxY = ctx.boardMaxY
+    stride = ctx.boardHeight
+    maxX = ctx.boardWidth - 1
+    maxY = stride - 1
+    maxCells = ctx.maxCells
+
     REDIM undoCols(0 TO maxLen) AS LONG
     REDIM undoRows(0 TO maxLen) AS LONG
     REDIM undoIndices(0 TO maxLen) AS LONG
 
-    currentPlayer = rootPlayer
+    currentPlayer = ctx.player
     currentHash = rootHash
-    currentDiscs = discCount
+    currentDiscs = ctx.moveCount
 
     FOR stepIdx = 0 TO maxLen - 1
         IF currentDiscs >= maxCells THEN EXIT FOR
@@ -1078,7 +1008,7 @@ FUNCTION __Game_ExtractPV (ctx AS Game, rootPlayer AS _UNSIGNED _BYTE, rootMove 
             columnIndex = ctx.ttBestMoves(ttIdx)
         END IF
 
-        IF columnIndex > maxX THEN EXIT FOR
+        IF columnIndex < 0 _ORELSE columnIndex > maxX THEN EXIT FOR
         rowIndex = ctx.colHeights(columnIndex)
         IF rowIndex > maxY THEN EXIT FOR
 
@@ -1094,34 +1024,28 @@ FUNCTION __Game_ExtractPV (ctx AS Game, rootPlayer AS _UNSIGNED _BYTE, rootMove 
         undoCount = undoCount + 1
         currentDiscs = currentDiscs + 1
 
-        IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, stride, currentPlayer) THEN EXIT FOR
+        IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, currentPlayer) THEN EXIT FOR
 
-        IF currentPlayer = GAME_BOARD_PLAYER_O THEN
-            zobristBase = 0
-        ELSE
-            zobristBase = maxCells
-        END IF
-
+        zobristBase = (currentPlayer - 1&) * maxCells
         currentHash = currentHash XOR ctx.zobrist(boardIdx + zobristBase) XOR __GAME_ZOBRIST_SIDE
-        currentPlayer = Game_GetOpponent(currentPlayer)
+        currentPlayer = currentPlayer XOR __GAME_PLAYER_BASE_MASK
     NEXT stepIdx
 
     FOR stepIdx = undoCount - 1 TO 0 STEP -1
-        ctx.board(undoIndices(stepIdx)) = GAME_BOARD_PLAYER_NONE
+        ctx.board(undoIndices(stepIdx)) = GAME_PLAYER_NONE
         ctx.colHeights(undoCols(stepIdx)) = undoRows(stepIdx)
     NEXT stepIdx
 
     __Game_ExtractPV = pvText
 END FUNCTION
 
-''' @brief Finds the best column for the given player using iterative-deepening Negamax with a transposition table.
+''' @brief Finds the best column for the current player using iterative-deepening Negamax with a transposition table.
 ''' @param ctx Game context instance.
-''' @param player Player to evaluate (GAME_BOARD_PLAYER_O or GAME_BOARD_PLAYER_X).
-''' @return Zero-based column index of the chosen move.
-''' @note Updates ctx.engineLog, ctx.lastNodes, ctx.lastScore, and ctx.lastPv.
-FUNCTION Game_GetBestMove (ctx AS Game, player AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
-    DIM AS LONG alphaScore, bestScore, boardIdx, columnIndex, discCount, iterBestScore, iterDepth, maxCells, maxX, maxY, orderIdx, rootIdx, rowIndex, score, stepIdx, stride, targetDepth, zobristBase
-    DIM AS _UNSIGNED _BYTE bestMove, iterBestMove, opponent, prevBestMove
+''' @return Zero-based column index of the chosen move, or GAME_INVALID_MOVE if the game is already over.
+''' @note Updates lastNodes, lastScore, lastPv, and engineLog without mutating board state.
+FUNCTION Game_GetBestMove (ctx AS Game) AS LONG
+    DIM AS LONG alphaScore, bestMove, bestScore, boardIdx, columnIndex, iterBestMove, iterBestScore, iterDepth, maxCells, maxX, maxY, orderIdx, prevBestMove, rootIdx, rowIndex, score, stepIdx, stride, targetDepth, zobristBase
+    DIM AS _UNSIGNED _BYTE opponent, player
     DIM AS _UNSIGNED _INTEGER64 childHash, rootHash
     DIM foundMove AS _BYTE
 
@@ -1129,18 +1053,18 @@ FUNCTION Game_GetBestMove (ctx AS Game, player AS _UNSIGNED _BYTE) AS _UNSIGNED 
     ctx.lastScore = 0
     ctx.lastPv = _STR_EMPTY
 
-    maxX = ctx.boardMaxX
-    maxY = ctx.boardMaxY
-    stride = maxY + 1
-    maxCells = (maxX + 1) * stride
-    opponent = Game_GetOpponent(player)
-    rootHash = __Game_PrepareSolverState(ctx, player, discCount)
-
-    IF discCount >= maxCells THEN
-        ctx.engineLog = "Best move: 1"
-        Game_GetBestMove = 0
+    IF Game_IsGameOver(ctx) THEN
+        Game_GetBestMove = GAME_INVALID_MOVE
         EXIT FUNCTION
     END IF
+
+    player = ctx.player
+    opponent = player XOR __GAME_PLAYER_BASE_MASK
+    stride = ctx.boardHeight
+    maxX = ctx.boardWidth - 1
+    maxY = stride - 1
+    maxCells = ctx.maxCells
+    rootHash = __Game_ComputeBoardHash(ctx)
 
     ' Check immediate winning moves first in center-first order
     FOR orderIdx = 0 TO maxX
@@ -1151,15 +1075,15 @@ FUNCTION Game_GetBestMove (ctx AS Game, player AS _UNSIGNED _BYTE) AS _UNSIGNED 
             boardIdx = columnIndex * stride + rowIndex
             ctx.board(boardIdx) = player
             ctx.lastNodes = ctx.lastNodes + 1
-            IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, stride, player) THEN
-                ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE
+            IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, player) THEN
+                ctx.board(boardIdx) = GAME_PLAYER_NONE
                 ctx.lastScore = __GAME_SOLVER_WIN_SCORE - 1
                 ctx.lastPv = _TOSTR$(columnIndex + 1)
                 ctx.engineLog = "Winning move: " + _TOSTR$(columnIndex + 1)
                 Game_GetBestMove = columnIndex
                 EXIT FUNCTION
             END IF
-            ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE
+            ctx.board(boardIdx) = GAME_PLAYER_NONE
         END IF
     NEXT orderIdx
 
@@ -1172,41 +1096,38 @@ FUNCTION Game_GetBestMove (ctx AS Game, player AS _UNSIGNED _BYTE) AS _UNSIGNED 
             boardIdx = columnIndex * stride + rowIndex
             ctx.board(boardIdx) = opponent
             ctx.lastNodes = ctx.lastNodes + 1
-            IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, stride, opponent) THEN
-                ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE
+            IF __Game_IsWinningMove(ctx, columnIndex, rowIndex, boardIdx, opponent) THEN
+                ctx.board(boardIdx) = GAME_PLAYER_NONE
                 ctx.lastPv = _TOSTR$(columnIndex + 1)
                 ctx.engineLog = "Defending move: " + _TOSTR$(columnIndex + 1)
                 Game_GetBestMove = columnIndex
                 EXIT FUNCTION
             END IF
-            ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE
+            ctx.board(boardIdx) = GAME_PLAYER_NONE
         END IF
     NEXT orderIdx
 
     targetDepth = ctx.solverMaxDepth
     IF targetDepth < 1 THEN targetDepth = 1
+    zobristBase = (player - 1&) * maxCells
 
-    IF player = GAME_BOARD_PLAYER_O THEN
-        zobristBase = 0
-    ELSE
-        zobristBase = maxCells
-    END IF
-
-    prevBestMove = __GAME_TT_NO_MOVE
+    prevBestMove = GAME_INVALID_MOVE
     rootIdx = rootHash AND __GAME_TT_MASK
     IF ctx.ttFlags(rootIdx) <> __GAME_TT_EMPTY _ANDALSO ctx.ttKeys(rootIdx) = rootHash THEN
         prevBestMove = ctx.ttBestMoves(rootIdx)
     END IF
 
+    bestMove = GAME_INVALID_MOVE
+
     FOR iterDepth = 1 TO targetDepth
-        alphaScore = -GAME_SOLVER_INFINITY
-        iterBestScore = -GAME_SOLVER_INFINITY
-        iterBestMove = __GAME_TT_NO_MOVE
+        alphaScore = -__GAME_SOLVER_INFINITY
+        iterBestScore = -__GAME_SOLVER_INFINITY
+        iterBestMove = GAME_INVALID_MOVE
         foundMove = _FALSE
 
         FOR stepIdx = -1 TO maxX
             IF stepIdx = -1 THEN
-                IF prevBestMove > maxX THEN _CONTINUE
+                IF prevBestMove < 0 _ORELSE prevBestMove > maxX THEN _CONTINUE
                 columnIndex = prevBestMove
             ELSE
                 columnIndex = ctx.moveOrder(stepIdx)
@@ -1220,9 +1141,9 @@ FUNCTION Game_GetBestMove (ctx AS Game, player AS _UNSIGNED _BYTE) AS _UNSIGNED 
                 ctx.colHeights(columnIndex) = rowIndex + 1
 
                 childHash = rootHash XOR ctx.zobrist(boardIdx + zobristBase) XOR __GAME_ZOBRIST_SIDE
-                score = -__Game_NegamaxAlphaBeta(ctx, iterDepth - 1, 1, -GAME_SOLVER_INFINITY, -alphaScore, opponent, discCount + 1, maxCells, stride, childHash)
+                score = -__Game_NegamaxAlphaBeta(ctx, iterDepth - 1, 1, -__GAME_SOLVER_INFINITY, -alphaScore, opponent, ctx.moveCount + 1, childHash)
 
-                ctx.board(boardIdx) = GAME_BOARD_PLAYER_NONE
+                ctx.board(boardIdx) = GAME_PLAYER_NONE
                 ctx.colHeights(columnIndex) = rowIndex
 
                 IF NOT foundMove _ORELSE score > iterBestScore THEN
@@ -1252,7 +1173,7 @@ FUNCTION Game_GetBestMove (ctx AS Game, player AS _UNSIGNED _BYTE) AS _UNSIGNED 
     NEXT iterDepth
 
     ctx.lastScore = bestScore
-    ctx.lastPv = __Game_ExtractPV(ctx, player, bestMove, targetDepth, discCount, maxCells, stride, rootHash)
+    ctx.lastPv = __Game_ExtractPV(ctx, bestMove, targetDepth, rootHash)
     ctx.engineLog = "Best move: " + _TOSTR$(bestMove + 1)
     Game_GetBestMove = bestMove
 END FUNCTION
