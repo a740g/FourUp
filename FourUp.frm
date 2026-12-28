@@ -49,7 +49,25 @@ SUB __UI_LoadForm
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("F2", __UI_NewID)
 
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuDifficulty", 106, 20, 0, 24, __UI_GetID("GameMenu"))
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuMode", 106, 20, 0, 24, __UI_GetID("GameMenu"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Mode"
+    Control(__UI_NewID).HasBorder = False
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "ModeHumanVsAI", 140, 20, 0, 4, __UI_GetID("GameMenuMode"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "Human vs &Computer"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+    Control(__UI_NewID).Value = True
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "ModeTwoPlayers", 140, 20, 0, 24, __UI_GetID("GameMenuMode"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Two Players"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuDifficulty", 106, 20, 0, 44, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
     SetCaption __UI_NewID, "&Difficulty"
     Control(__UI_NewID).HasBorder = False
@@ -303,6 +321,9 @@ SUB __UI_AssignIDs
     PlayerO = __UI_GetID("PlayerO")
     ComputerX = __UI_GetID("ComputerX")
     GameMenuNew = __UI_GetID("GameMenuNew")
+    GameMenuMode = __UI_GetID("GameMenuMode")
+    ModeHumanVsAI = __UI_GetID("ModeHumanVsAI")
+    ModeTwoPlayers = __UI_GetID("ModeTwoPlayers")
     GameMenuDifficulty = __UI_GetID("GameMenuDifficulty")
     DiffEasy = __UI_GetID("DiffEasy")
     DiffMedium = __UI_GetID("DiffMedium")

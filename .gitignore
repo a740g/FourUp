@@ -355,3 +355,6 @@ healthchecksdb
 # macOS stuff
 .DS_Store
 *.command
+
+# Game settings
+*.ini

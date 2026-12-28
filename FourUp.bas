@@ -27,6 +27,8 @@ CONST BOARD_MIN_WIDTH& = 4&
 CONST BOARD_MAX_WIDTH& = 16&
 CONST BOARD_MIN_HEIGHT& = 4&
 CONST BOARD_MAX_HEIGHT& = 12&
+CONST SETTINGS_SECTION = "Settings"
+CONST SETTINGS_MAX_DEPTH& = 64&
 CONST UI_MARGIN& = 10&
 CONST UI_TOP_MENU_H& = 23&
 CONST UI_SIDE_PANEL_W& = 221&
@@ -45,6 +47,9 @@ DIM SHARED Frame1 AS LONG
 DIM SHARED PlayerO AS LONG
 DIM SHARED ComputerX AS LONG
 DIM SHARED GameMenuNew AS LONG
+DIM SHARED GameMenuMode AS LONG
+DIM SHARED ModeHumanVsAI AS LONG
+DIM SHARED ModeTwoPlayers AS LONG
 DIM SHARED GameMenuDifficulty AS LONG
 DIM SHARED DiffEasy AS LONG
 DIM SHARED DiffMedium AS LONG
@@ -89,7 +94,7 @@ DIM SHARED AS SINGLE PlayerTime, ComputerTime
 DIM SHARED AS LONG PlayerScore, ComputerScore
 DIM SHARED AS LONG HoverColumn, HintColumn
 DIM SHARED AS _UNSIGNED _BYTE HumanPlayer, ComputerPlayer
-DIM SHARED AS _BYTE GameBusy, ComputerGoesFirst, ShowSearchStats
+DIM SHARED AS _BYTE GameBusy, TwoPlayerMode, ComputerGoesFirst, ShowSearchStats
 DIM SHARED AS _BYTE BoardDirty, PrevBusy, PrevGameOver
 DIM SHARED AS LONG PrevHoverColumn, PrevHintColumn, PrevMoveCount, PrevCanvasW, PrevCanvasH
 DIM SHARED AS _BYTE AnimActive
@@ -182,8 +187,8 @@ FUNCTION FormatNodeCount$ (nodes AS _UNSIGNED _INTEGER64)
     END IF
 END FUNCTION
 
-' Strictly parses a positive base-10 integer (rejects empty strings, signs, decimals, trailing text, or overflow).
-FUNCTION ParsePositiveInt (text AS STRING, result AS LONG) AS _BYTE
+' Strictly parses a non-negative base-10 integer (rejects empty strings, signs, decimals, trailing text, or overflow).
+FUNCTION ParseNonNegativeInt (text AS STRING, result AS LONG) AS _BYTE
     CONST ASC_ZERO& = ASC("0")
     CONST ASC_NINE& = ASC("9")
 
@@ -200,10 +205,83 @@ FUNCTION ParsePositiveInt (text AS STRING, result AS LONG) AS _BYTE
         value = value * 10 + (byteCode - ASC_ZERO)
     NEXT i
 
+    result = value
+    ParseNonNegativeInt = _TRUE
+END FUNCTION
+
+' Strictly parses a positive base-10 integer (rejects empty strings, zero, signs, decimals, trailing text, or overflow).
+FUNCTION ParsePositiveInt (text AS STRING, result AS LONG) AS _BYTE
+    DIM value AS LONG
+
+    IF NOT ParseNonNegativeInt(text, value) THEN EXIT FUNCTION
     IF value <= 0 THEN EXIT FUNCTION
     result = value
     ParsePositiveInt = _TRUE
 END FUNCTION
+
+' Returns the path to FourUp.ini beside the executable.
+FUNCTION GetSettingsPath$ ()
+    DIM baseDir AS STRING
+
+    baseDir = _STARTDIR$
+    IF LEN(baseDir) > 0 _ANDALSO RIGHT$(baseDir, 1) <> "/" _ANDALSO RIGHT$(baseDir, 1) <> "\" THEN
+        baseDir = baseDir + "/"
+    END IF
+
+    GetSettingsPath$ = baseDir + "FourUp.ini"
+END FUNCTION
+
+' Reads and strictly validates an integer setting from FourUp.ini, falling back to defaultVal on error.
+FUNCTION ReadValidatedSetting (filePath AS STRING, keyName AS STRING, minVal AS LONG, maxVal AS LONG, defaultVal AS LONG) AS LONG
+    DIM rawVal AS STRING
+    DIM parsed AS LONG
+
+    rawVal = Ini_ReadSetting$(filePath, SETTINGS_SECTION, keyName)
+    IF Ini_GetCode& <> INI_INFO_SUCCESS THEN
+        ReadValidatedSetting = defaultVal
+        EXIT FUNCTION
+    END IF
+
+    IF NOT ParseNonNegativeInt(rawVal, parsed) _ORELSE parsed < minVal _ORELSE parsed > maxVal THEN
+        ReadValidatedSetting = defaultVal
+        EXIT FUNCTION
+    END IF
+
+    ReadValidatedSetting = parsed
+END FUNCTION
+
+' Loads and validates persisted game settings from FourUp.ini.
+SUB LoadSettings (initWidth AS LONG, initHeight AS LONG, initDepth AS LONG)
+    DIM iniPath AS STRING
+
+    iniPath = GetSettingsPath$
+    initWidth = ReadValidatedSetting(iniPath, "BoardWidth", BOARD_MIN_WIDTH, BOARD_MAX_WIDTH, GAME_DEFAULT_WIDTH)
+    initHeight = ReadValidatedSetting(iniPath, "BoardHeight", BOARD_MIN_HEIGHT, BOARD_MAX_HEIGHT, GAME_DEFAULT_HEIGHT)
+    initDepth = ReadValidatedSetting(iniPath, "Difficulty", 1, SETTINGS_MAX_DEPTH, GAME_DEFAULT_DEPTH)
+    TwoPlayerMode = (ReadValidatedSetting(iniPath, "TwoPlayer", 0, 1, 0) = 1)
+    ComputerGoesFirst = (ReadValidatedSetting(iniPath, "ComputerFirst", 0, 1, 0) = 1)
+    ShowSearchStats = (ReadValidatedSetting(iniPath, "ShowSearchStats", 0, 1, 0) = 1)
+    ' Use Ini_Release instead of Ini_Close: Ini_Close unconditionally commits __ini.newFile,
+    ' which is empty after reads and would truncate an existing FourUp.ini to zero bytes.
+    Ini_Release iniPath
+END SUB
+
+' Saves current game settings to FourUp.ini (auto-committed per change) and releases the handle.
+SUB SaveSettings ()
+    SHARED Game_State AS Game
+
+    DIM iniPath AS STRING
+
+    iniPath = GetSettingsPath$
+    Ini_WriteSetting iniPath, SETTINGS_SECTION, "BoardWidth", _TOSTR$(Game_GetBoardWidth(Game_State))
+    Ini_WriteSetting iniPath, SETTINGS_SECTION, "BoardHeight", _TOSTR$(Game_GetBoardHeight(Game_State))
+    Ini_WriteSetting iniPath, SETTINGS_SECTION, "Difficulty", _TOSTR$(Game_GetSolverMaxDepth(Game_State))
+    Ini_WriteSetting iniPath, SETTINGS_SECTION, "TwoPlayer", _IIF(TwoPlayerMode, "1", "0")
+    Ini_WriteSetting iniPath, SETTINGS_SECTION, "ComputerFirst", _IIF(ComputerGoesFirst, "1", "0")
+    Ini_WriteSetting iniPath, SETTINGS_SECTION, "ShowSearchStats", _IIF(ShowSearchStats, "1", "0")
+    ' Use Ini_Release instead of Ini_Close to avoid truncating FourUp.ini if all values matched.
+    Ini_Release iniPath
+END SUB
 
 ' Recreates BoardPB's helper canvas whenever its control size changes.
 SUB EnsureBoardCanvas
@@ -483,11 +561,28 @@ SUB UpdateDifficultyMenu
     IF NOT matchedPreset THEN Control(DiffCustom).Value = True
 END SUB
 
+' Updates the bulleted checkmark in the Game -> Mode submenu.
+SUB UpdateModeMenu
+    Control(ModeHumanVsAI).Value = NOT TwoPlayerMode
+    Control(ModeTwoPlayers).Value = TwoPlayerMode
+END SUB
+
 ' Updates the bulleted checkmark in the Game -> First Move submenu.
 SUB UpdateFirstMoveMenu
     Control(FirstMovePlayer).Value = NOT ComputerGoesFirst
     Control(FirstMoveComputer).Value = ComputerGoesFirst
 END SUB
+
+' Returns _TRUE if the current turn belongs to a human player.
+FUNCTION IsHumanTurn () AS _BYTE
+    SHARED Game_State AS Game
+
+    IF TwoPlayerMode THEN
+        IsHumanTurn = _TRUE
+    ELSE
+        IsHumanTurn = (Game_GetPlayer(Game_State) = HumanPlayer)
+    END IF
+END FUNCTION
 
 ' Enables or disables menu actions based on current game state.
 SUB UpdateMenuStates
@@ -495,19 +590,22 @@ SUB UpdateMenuStates
 
     DIM minUndoMoves AS LONG
 
-    IF HumanPlayer = GAME_PLAYER_O THEN
+    IF TwoPlayerMode THEN
+        minUndoMoves = 1
+    ELSEIF HumanPlayer = GAME_PLAYER_O THEN
         minUndoMoves = 2
     ELSE
         minUndoMoves = 3
     END IF
 
     Control(GameMenuNew).Disabled = GameBusy
+    Control(GameMenuMode).Disabled = GameBusy
     Control(GameMenuDifficulty).Disabled = GameBusy
     Control(GameMenuBoardSize).Disabled = GameBusy
-    Control(GameMenuFirstMove).Disabled = GameBusy
-    Control(GameMenuUndo).Disabled = GameBusy _ORELSE Game_GetPlayer(Game_State) <> HumanPlayer _ORELSE Game_GetMoveCount(Game_State) < minUndoMoves
+    Control(GameMenuFirstMove).Disabled = GameBusy _ORELSE TwoPlayerMode
+    Control(GameMenuUndo).Disabled = GameBusy _ORELSE (NOT IsHumanTurn) _ORELSE Game_GetMoveCount(Game_State) < minUndoMoves _ORELSE (TwoPlayerMode _ANDALSO Game_IsGameOver(Game_State))
     Control(GameMenuResetScores).Disabled = GameBusy _ORELSE (PlayerScore = 0 _ANDALSO ComputerScore = 0)
-    Control(HelpMenuGiveMeAHint).Disabled = GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE Game_GetPlayer(Game_State) <> HumanPlayer
+    Control(HelpMenuGiveMeAHint).Disabled = GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE (NOT IsHumanTurn)
 END SUB
 
 ' Updates the window title and Player/Computer card headers to reflect current setup and turn state.
@@ -517,11 +615,17 @@ SUB UpdateStatusCaptions
     DIM winner AS _UNSIGNED _BYTE
     DIM AS STRING titleText, humanCap, aiCap
 
-    titleText = "Four Up - " + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + " | Depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State))
-    IF Caption(FourUp) <> titleText THEN SetCaption FourUp, titleText
+    IF TwoPlayerMode THEN
+        titleText = "Four Up - " + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + " | 2 Players"
+        humanCap = "Player 1 (Red)"
+        aiCap = "Player 2 (Yellow)"
+    ELSE
+        titleText = "Four Up - " + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + " | Depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State))
+        humanCap = "Player (Red)"
+        aiCap = "Computer (Yellow)"
+    END IF
 
-    humanCap = "Player (Red)"
-    aiCap = "Computer (Yellow)"
+    IF Caption(FourUp) <> titleText THEN SetCaption FourUp, titleText
 
     winner = Game_GetWinner(Game_State)
     IF winner = HumanPlayer THEN
@@ -531,6 +635,12 @@ SUB UpdateStatusCaptions
     ELSEIF Game_IsBoardFull(Game_State) THEN
         humanCap = humanCap + " [Draw]"
         aiCap = aiCap + " [Draw]"
+    ELSEIF TwoPlayerMode THEN
+        IF Game_GetPlayer(Game_State) = HumanPlayer THEN
+            humanCap = humanCap + " [Your Turn]"
+        ELSE
+            aiCap = aiCap + " [Your Turn]"
+        END IF
     ELSEIF GameBusy _ORELSE Game_GetPlayer(Game_State) = ComputerPlayer THEN
         aiCap = aiCap + " [Thinking...]"
     ELSE
@@ -595,7 +705,7 @@ SUB DrawGameBoard
     LINE (originX, originY)-(originX + gridW - 1, originY + gridH - 1), COLOR_BOARD, BF
 
     ' Highlight hinted column (persists until player moves, undoes, or resets)
-    IF HintColumn >= 0 _ANDALSO HintColumn < boardW _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer THEN
+    IF HintColumn >= 0 _ANDALSO HintColumn < boardW _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO IsHumanTurn THEN
         colX = originX + HintColumn * cellSize
         LINE (colX, originY)-(colX + cellSize - 1, originY + gridH - 1), COLOR_BOARD_HINT, BF
         LINE (colX, originY)-(colX + cellSize - 1, originY + gridH - 1), COLOR_HINT_ACCENT, B
@@ -607,12 +717,16 @@ SUB DrawGameBoard
     END IF
 
     ' Highlight hovered valid column and draw floating preview disc in header strip
-    IF NOT AnimActive _ANDALSO HoverColumn >= 0 _ANDALSO HoverColumn < boardW _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer THEN
+    IF NOT AnimActive _ANDALSO HoverColumn >= 0 _ANDALSO HoverColumn < boardW _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO IsHumanTurn THEN
         colX = originX + HoverColumn * cellSize
         IF HoverColumn <> HintColumn THEN
             LINE (colX, originY)-(colX + cellSize - 1, originY + gridH - 1), COLOR_BOARD_HOVER, BF
         END IF
-        DrawBeveledDisc colX + cellSize \ 2, originY - headerH \ 2, radius, COLOR_HUMAN_BODY, COLOR_HUMAN_RIM, COLOR_HUMAN_HI
+        IF Game_GetPlayer(Game_State) = HumanPlayer THEN
+            DrawBeveledDisc colX + cellSize \ 2, originY - headerH \ 2, radius, COLOR_HUMAN_BODY, COLOR_HUMAN_RIM, COLOR_HUMAN_HI
+        ELSE
+            DrawBeveledDisc colX + cellSize \ 2, originY - headerH \ 2, radius, COLOR_AI_BODY, COLOR_AI_RIM, COLOR_AI_HI
+        END IF
     END IF
 
     ' Draw column number hints in header strip when columns are wide enough
@@ -775,7 +889,7 @@ SUB UpdateUI
     DIM AS _BYTE isOver
     DIM engineLog AS STRING
 
-    IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer _ANDALSO __UI_HoveringID = BoardPB THEN
+    IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO IsHumanTurn _ANDALSO __UI_HoveringID = BoardPB THEN
         HoverColumn = GetColumnFromMouse
         IF NOT Game_IsValidMove(Game_State, HoverColumn) THEN HoverColumn = GAME_INVALID_MOVE
     ELSE
@@ -887,13 +1001,17 @@ SUB PerformComputerMove
     UpdateStatusCaptions
 END SUB
 
-' Resets game state cleanly without prompting, and runs AI opening if Computer goes first.
+' Resets game state cleanly without prompting, and runs AI opening if Computer goes first in 1P mode.
 SUB StartFreshGame
     SHARED Game_State AS Game
 
     DIM discardLog AS STRING
+    DIM startMsg AS STRING
 
-    IF ComputerGoesFirst THEN
+    IF TwoPlayerMode THEN
+        HumanPlayer = GAME_PLAYER_O
+        ComputerPlayer = GAME_PLAYER_X
+    ELSEIF ComputerGoesFirst THEN
         HumanPlayer = GAME_PLAYER_X
         ComputerPlayer = GAME_PLAYER_O
     ELSE
@@ -912,10 +1030,16 @@ SUB StartFreshGame
     Caption(PlayerLastMoveLB) = "0"
     Caption(ComputerLastMoveLB) = "0"
     ResetList LogListBox
-    AddItem LogListBox, "New game (" + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + ", depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State)) + ")"
+
+    IF TwoPlayerMode THEN
+        startMsg = "New game (" + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + ", 2 players)"
+    ELSE
+        startMsg = "New game (" + _TOSTR$(Game_GetBoardWidth(Game_State)) + "x" + _TOSTR$(Game_GetBoardHeight(Game_State)) + ", depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State)) + ")"
+    END IF
+    AddItem LogListBox, startMsg
     UpdateUI
 
-    IF ComputerGoesFirst THEN PerformComputerMove
+    IF NOT TwoPlayerMode _ANDALSO ComputerGoesFirst THEN PerformComputerMove
 END SUB
 
 ' Starts a new game after confirming if an active game is in progress.
@@ -957,6 +1081,31 @@ SUB OnDifficultyChange (newDepth AS LONG)
     AddItem LogListBox, "Difficulty set to depth " + _TOSTR$(Game_GetSolverMaxDepth(Game_State))
     UpdateDifficultyMenu
     UpdateStatusCaptions
+    SaveSettings
+END SUB
+
+' Switches between Human vs Computer and Two-Player mode.
+SUB OnModeChange (isTwoPlayer AS _BYTE)
+    SHARED Game_State AS Game
+
+    IF GameBusy THEN EXIT SUB
+    IF TwoPlayerMode = isTwoPlayer THEN EXIT SUB
+
+    IF NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) > 0 THEN
+        IF MessageBox("A game is in progress.\nSwitch game mode and start a new game?", Caption(FourUp) + " - Mode", MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
+            UpdateModeMenu
+            EXIT SUB
+        END IF
+    END IF
+
+    TwoPlayerMode = isTwoPlayer
+    PlayerScore = 0
+    ComputerScore = 0
+    Caption(PlayerScoreLB) = "0"
+    Caption(ComputerScoreLB) = "0"
+    UpdateModeMenu
+    SaveSettings
+    StartFreshGame
 END SUB
 
 ' Changes the board dimensions after confirming any active game and warning on large/deep combos.
@@ -986,6 +1135,7 @@ SUB OnBoardSizeChange (newWidth AS LONG, newHeight AS LONG)
     discardLog = Game_GetEngineLog(Game_State)
     UpdateBoardSizeMenu
     AutoSizeWindowForBoard newWidth, newHeight
+    SaveSettings
     StartFreshGame
 END SUB
 
@@ -994,6 +1144,7 @@ SUB OnFirstMoveChange (computerFirst AS _BYTE)
     SHARED Game_State AS Game
 
     IF GameBusy THEN EXIT SUB
+    IF TwoPlayerMode THEN EXIT SUB
     IF ComputerGoesFirst = computerFirst THEN EXIT SUB
 
     IF NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) > 0 THEN
@@ -1004,29 +1155,39 @@ SUB OnFirstMoveChange (computerFirst AS _BYTE)
 
     ComputerGoesFirst = computerFirst
     UpdateFirstMoveMenu
+    SaveSettings
     StartFreshGame
 END SUB
 
-' Handles a player move in the given zero-based column followed by the AI response.
+' Handles a human move in the given zero-based column followed by the AI response in 1P mode.
 SUB OnColumnClick (columnIndex AS LONG)
     SHARED Game_State AS Game
 
     DIM targetRow AS LONG
     DIM AS _BYTE marked, playAgain
-    DIM winner AS _UNSIGNED _BYTE
+    DIM AS _UNSIGNED _BYTE actingPlayer, winner
+    DIM AS STRING actorLabel, winMsg
 
-    IF GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE Game_GetPlayer(Game_State) <> HumanPlayer THEN EXIT SUB
+    IF GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE (NOT IsHumanTurn) THEN EXIT SUB
     IF NOT Game_IsValidMove(Game_State, columnIndex) THEN EXIT SUB
 
     GameBusy = True
     HintColumn = GAME_INVALID_MOVE
+    actingPlayer = Game_GetPlayer(Game_State)
 
     IF Game_PlayMove(Game_State, columnIndex) THEN
         targetRow = GetTopRow(columnIndex)
-        Caption(PlayerLastMoveLB) = _TOSTR$(columnIndex + 1)
-        AddItem LogListBox, "You: col " + _TOSTR$(columnIndex + 1)
 
-        AnimateDrop columnIndex, targetRow, HumanPlayer
+        IF actingPlayer = HumanPlayer THEN
+            Caption(PlayerLastMoveLB) = _TOSTR$(columnIndex + 1)
+            IF TwoPlayerMode THEN actorLabel = "Player 1" ELSE actorLabel = "You"
+        ELSE
+            Caption(ComputerLastMoveLB) = _TOSTR$(columnIndex + 1)
+            actorLabel = "Player 2"
+        END IF
+        AddItem LogListBox, actorLabel + ": col " + _TOSTR$(columnIndex + 1)
+
+        AnimateDrop columnIndex, targetRow, actingPlayer
 
         winner = Game_GetWinner(Game_State)
         IF winner <> GAME_PLAYER_NONE THEN marked = Game_MarkWinningLine(Game_State)
@@ -1035,11 +1196,19 @@ SUB OnColumnClick (columnIndex AS LONG)
         DrawGameBoard
         UpdateStatusCaptions
 
-        IF winner = HumanPlayer THEN
-            AddItem LogListBox, "You win!"
-            PlayerScore = PlayerScore + 1
-            Caption(PlayerScoreLB) = _TOSTR$(PlayerScore)
-            playAgain = (MessageBox("You win!\n\nPlay again?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Information) = MsgBox_Yes)
+        IF winner <> GAME_PLAYER_NONE THEN
+            IF winner = HumanPlayer THEN
+                PlayerScore = PlayerScore + 1
+                Caption(PlayerScoreLB) = _TOSTR$(PlayerScore)
+                IF TwoPlayerMode THEN winMsg = "Player 1 wins!" ELSE winMsg = "You win!"
+            ELSE
+                ComputerScore = ComputerScore + 1
+                Caption(ComputerScoreLB) = _TOSTR$(ComputerScore)
+                winMsg = "Player 2 wins!"
+            END IF
+
+            AddItem LogListBox, winMsg
+            playAgain = (MessageBox(winMsg + "\n\nPlay again?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Information) = MsgBox_Yes)
             GameBusy = False
             IF playAgain THEN StartFreshGame
             UpdateMenuStates
@@ -1056,7 +1225,7 @@ SUB OnColumnClick (columnIndex AS LONG)
         END IF
 
         GameBusy = False
-        PerformComputerMove
+        IF NOT TwoPlayerMode THEN PerformComputerMove
         EXIT SUB
     END IF
 
@@ -1067,21 +1236,36 @@ END SUB
 SUB __UI_BeforeInit
     SHARED Game_State AS Game
 
+    DIM AS LONG initDepth, initHeight, initWidth
+
     HoverColumn = GAME_INVALID_MOVE
     HintColumn = GAME_INVALID_MOVE
     PrevHoverColumn = GAME_INVALID_MOVE
     PrevHintColumn = GAME_INVALID_MOVE
     PrevMoveCount = -1
     BoardDirty = _TRUE
-    ComputerGoesFirst = _FALSE
-    HumanPlayer = GAME_PLAYER_O
-    ComputerPlayer = GAME_PLAYER_X
-    Game_Initialize Game_State, 7, 6, 0
+
+    LoadSettings initWidth, initHeight, initDepth
+
+    IF TwoPlayerMode THEN
+        HumanPlayer = GAME_PLAYER_O
+        ComputerPlayer = GAME_PLAYER_X
+    ELSEIF ComputerGoesFirst THEN
+        HumanPlayer = GAME_PLAYER_X
+        ComputerPlayer = GAME_PLAYER_O
+    ELSE
+        HumanPlayer = GAME_PLAYER_O
+        ComputerPlayer = GAME_PLAYER_X
+    END IF
+
+    Game_Initialize Game_State, initWidth, initHeight, initDepth
 END SUB
 
 SUB __UI_OnLoad
     SHARED Game_State AS Game
 
+    Control(HelpMenuShowSearchStats).Value = ShowSearchStats
+    UpdateModeMenu
     UpdateBoardSizeMenu
     UpdateDifficultyMenu
     UpdateFirstMoveMenu
@@ -1096,11 +1280,11 @@ SUB __UI_BeforeUpdateDisplay
 
     UpdateUI
 
-    IF NOT Game_IsGameOver(Game_State) THEN
+    IF NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) > 0 THEN
         IF Game_GetPlayer(Game_State) = ComputerPlayer THEN
-            IF Game_GetMoveCount(Game_State) > 0 _ANDALSO GameBusy THEN ComputerTime = ComputerTime + __UI_FrameRate
+            IF TwoPlayerMode _ORELSE GameBusy THEN ComputerTime = ComputerTime + __UI_FrameRate
         ELSE
-            IF Game_GetMoveCount(Game_State) > 0 _ANDALSO NOT GameBusy THEN PlayerTime = PlayerTime + __UI_FrameRate
+            IF TwoPlayerMode _ORELSE NOT GameBusy THEN PlayerTime = PlayerTime + __UI_FrameRate
         END IF
     END IF
 END SUB
@@ -1123,6 +1307,12 @@ SUB __UI_Click (id AS LONG)
         CASE GameMenuNew
             OnNewGame
 
+        CASE ModeHumanVsAI
+            OnModeChange _FALSE
+
+        CASE ModeTwoPlayers
+            OnModeChange _TRUE
+
         CASE DiffEasy
             OnDifficultyChange 2
 
@@ -1141,12 +1331,12 @@ SUB __UI_Click (id AS LONG)
         CASE DiffCustom
             IF GameBusy THEN EXIT SUB
             __UI_DoEvents
-            depthStr = _INPUTBOX$(Caption(FourUp) + " - Custom Difficulty", "Enter search depth (>= 1):", _TOSTR$(Game_GetSolverMaxDepth(Game_State)))
+            depthStr = _INPUTBOX$(Caption(FourUp) + " - Custom Difficulty", "Enter search depth (1 to " + _TOSTR$(SETTINGS_MAX_DEPTH) + "):", _TOSTR$(Game_GetSolverMaxDepth(Game_State)))
             IF LEN(depthStr) > 0 THEN
-                IF ParsePositiveInt(depthStr, depth) THEN
+                IF ParsePositiveInt(depthStr, depth) _ANDALSO depth <= SETTINGS_MAX_DEPTH THEN
                     OnDifficultyChange depth
                 ELSE
-                    MessageBox "Invalid value: " + depthStr + "\nEnter a positive whole number.", Caption(FourUp) + " - Difficulty", MsgBox_Exclamation
+                    MessageBox "Invalid value: " + depthStr + "\nEnter a whole number between 1 and " + _TOSTR$(SETTINGS_MAX_DEPTH) + ".", Caption(FourUp) + " - Difficulty", MsgBox_Exclamation
                 END IF
             END IF
 
@@ -1191,17 +1381,30 @@ SUB __UI_Click (id AS LONG)
             OnFirstMoveChange _TRUE
 
         CASE GameMenuUndo
-            IF HumanPlayer = GAME_PLAYER_O THEN minUndoMoves = 2 ELSE minUndoMoves = 3
-            IF NOT GameBusy _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer _ANDALSO Game_GetMoveCount(Game_State) >= minUndoMoves THEN
-                GameBusy = True
-                Game_UndoMove Game_State ' undo AI move
-                Game_UndoMove Game_State ' undo player move
-                HintColumn = GAME_INVALID_MOVE
-                BoardDirty = _TRUE
-                UpdateLastMoveLabels
-                AddItem LogListBox, "Undo last turn"
-                GameBusy = False
-                UpdateUI
+            IF TwoPlayerMode THEN
+                IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) >= 1 THEN
+                    GameBusy = True
+                    Game_UndoMove Game_State
+                    HintColumn = GAME_INVALID_MOVE
+                    BoardDirty = _TRUE
+                    UpdateLastMoveLabels
+                    AddItem LogListBox, "Undo last move"
+                    GameBusy = False
+                    UpdateUI
+                END IF
+            ELSE
+                IF HumanPlayer = GAME_PLAYER_O THEN minUndoMoves = 2 ELSE minUndoMoves = 3
+                IF NOT GameBusy _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer _ANDALSO Game_GetMoveCount(Game_State) >= minUndoMoves THEN
+                    GameBusy = True
+                    Game_UndoMove Game_State ' undo AI move
+                    Game_UndoMove Game_State ' undo player move
+                    HintColumn = GAME_INVALID_MOVE
+                    BoardDirty = _TRUE
+                    UpdateLastMoveLabels
+                    AddItem LogListBox, "Undo last turn"
+                    GameBusy = False
+                    UpdateUI
+                END IF
             END IF
 
         CASE GameMenuResetScores
@@ -1225,9 +1428,10 @@ SUB __UI_Click (id AS LONG)
         CASE HelpMenuShowSearchStats
             ShowSearchStats = NOT ShowSearchStats
             Control(HelpMenuShowSearchStats).Value = ShowSearchStats
+            SaveSettings
 
         CASE HelpMenuGiveMeAHint
-            IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetPlayer(Game_State) = HumanPlayer THEN
+            IF NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) _ANDALSO IsHumanTurn THEN
                 GameBusy = True
                 UpdateMenuStates
                 colIdx = Game_GetBestMove(Game_State)
