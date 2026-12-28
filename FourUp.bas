@@ -106,11 +106,11 @@ DIM SHARED AS SINGLE PlayerTime, ComputerTime ' these keep track of the time
 DIM SHARED GameBusy AS _BYTE ' all UI input and AI play will be disabled if this is true
 
 ': External modules: ---------------------------------------------------------------
-'$INCLUDE:'./include/InForm/InFormCommon.bi'
+'$INCLUDE:'./InForm/InFormCommon.bi'
 '$INCLUDE:'FourUpEngine.bi'
-'$INCLUDE:'./include/InForm/InForm.bi'
+'$INCLUDE:'./InForm/InForm.bi'
 '$INCLUDE:'FourUp.frm'
-'$INCLUDE:'./include/InForm/InForm.ui'
+'$INCLUDE:'./InForm/InForm.ui'
 '$INCLUDE:'FourUpEngine.bas'
 
 ': Custom procedures: --------------------------------------------------------------
@@ -1661,7 +1661,7 @@ SUB __UI_Click (id AS LONG)
             OnNewGame
 
         CASE GameMenuDifficulty
-            _DELAY 0.2 ' delay a bit so that the interface can redraw before the inputbox kicks in
+            __UI_DoEvents ' let the interface redraw before the inputbox kicks in
             DIM depthStr AS STRING: depthStr = _INPUTBOX$(Caption(FourUp) + " - Difficulty", "Enter a value between 0 and 256:", LTRIM$(STR$(GameSolverGetMaxDepth)))
             DIM depth AS LONG: depth = VAL(depthStr)
             IF depth > 0 AND depth < 256 THEN
