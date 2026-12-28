@@ -1134,6 +1134,7 @@ SUB OnModeChange (isTwoPlayer AS _BYTE)
     IF TwoPlayerMode = isTwoPlayer THEN EXIT SUB
 
     IF NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) > 0 THEN
+        __UI_DoEvents
         IF MessageBox("A game is in progress.\nSwitch game mode and start a new game?", Caption(FourUp) + " - Mode", MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
             UpdateModeMenu
             EXIT SUB
