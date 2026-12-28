@@ -113,6 +113,8 @@ DIM SHARED GameBusy AS _BYTE ' all UI input and AI play will be disabled if this
 '$INCLUDE:'./InForm/InForm.ui'
 '$INCLUDE:'FourUpEngine.bm'
 
+DIM Game_State AS Game
+
 ': Custom procedures: --------------------------------------------------------------
 ' Draws a filled circle
 ' cx, cy - circle center x, y
@@ -199,10 +201,11 @@ SUB DrawGameBoard
     CONST CHECKER_X_WIN_COLOR = Black
     CONST CHECKER_CLEAR_COLOR = Blue
 
-    SHARED Game_Board() AS _UNSIGNED _BYTE
+    SHARED Game_State AS Game
+    DIM boardHeight AS LONG: boardHeight = Game_State.boardMaxY + 1
 
     BeginDraw P0PB_0
-    SELECT CASE Game_Board(0, 0)
+    SELECT CASE Game_State.board(0 * boardHeight + 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -229,7 +232,7 @@ SUB DrawGameBoard
     EndDraw P0PB_0
 
     BeginDraw P0PB_1
-    SELECT CASE Game_Board(1, 0)
+    SELECT CASE Game_State.board(1 * boardHeight + 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -256,7 +259,7 @@ SUB DrawGameBoard
     EndDraw P0PB_1
 
     BeginDraw P0PB_2
-    SELECT CASE Game_Board(2, 0)
+    SELECT CASE Game_State.board(2 * boardHeight + 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -283,7 +286,7 @@ SUB DrawGameBoard
     EndDraw P0PB_2
 
     BeginDraw P0PB_3
-    SELECT CASE Game_Board(3, 0)
+    SELECT CASE Game_State.board(3 * boardHeight + 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -310,7 +313,7 @@ SUB DrawGameBoard
     EndDraw P0PB_3
 
     BeginDraw P0PB_4
-    SELECT CASE Game_Board(4, 0)
+    SELECT CASE Game_State.board(4 * boardHeight + 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -337,7 +340,7 @@ SUB DrawGameBoard
     EndDraw P0PB_4
 
     BeginDraw P0PB_5
-    SELECT CASE Game_Board(5, 0)
+    SELECT CASE Game_State.board(5 * boardHeight + 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -364,7 +367,7 @@ SUB DrawGameBoard
     EndDraw P0PB_5
 
     BeginDraw P0PB_6
-    SELECT CASE Game_Board(6, 0)
+    SELECT CASE Game_State.board(6 * boardHeight + 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -391,7 +394,7 @@ SUB DrawGameBoard
     EndDraw P0PB_6
 
     BeginDraw P1PB_0
-    SELECT CASE Game_Board(0, 1)
+    SELECT CASE Game_State.board(0 * boardHeight + 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -418,7 +421,7 @@ SUB DrawGameBoard
     EndDraw P1PB_0
 
     BeginDraw P1PB_1
-    SELECT CASE Game_Board(1, 1)
+    SELECT CASE Game_State.board(1 * boardHeight + 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -445,7 +448,7 @@ SUB DrawGameBoard
     EndDraw P1PB_1
 
     BeginDraw P1PB_2
-    SELECT CASE Game_Board(2, 1)
+    SELECT CASE Game_State.board(2 * boardHeight + 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -472,7 +475,7 @@ SUB DrawGameBoard
     EndDraw P1PB_2
 
     BeginDraw P1PB_3
-    SELECT CASE Game_Board(3, 1)
+    SELECT CASE Game_State.board(3 * boardHeight + 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -499,7 +502,7 @@ SUB DrawGameBoard
     EndDraw P1PB_3
 
     BeginDraw P1PB_4
-    SELECT CASE Game_Board(4, 1)
+    SELECT CASE Game_State.board(4 * boardHeight + 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -526,7 +529,7 @@ SUB DrawGameBoard
     EndDraw P1PB_4
 
     BeginDraw P1PB_5
-    SELECT CASE Game_Board(5, 1)
+    SELECT CASE Game_State.board(5 * boardHeight + 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -553,7 +556,7 @@ SUB DrawGameBoard
     EndDraw P1PB_5
 
     BeginDraw P1PB_6
-    SELECT CASE Game_Board(6, 1)
+    SELECT CASE Game_State.board(6 * boardHeight + 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -580,7 +583,7 @@ SUB DrawGameBoard
     EndDraw P1PB_6
 
     BeginDraw P2PB_0
-    SELECT CASE Game_Board(0, 2)
+    SELECT CASE Game_State.board(0 * boardHeight + 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -607,7 +610,7 @@ SUB DrawGameBoard
     EndDraw P2PB_0
 
     BeginDraw P2PB_1
-    SELECT CASE Game_Board(1, 2)
+    SELECT CASE Game_State.board(1 * boardHeight + 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -634,7 +637,7 @@ SUB DrawGameBoard
     EndDraw P2PB_1
 
     BeginDraw P2PB_2
-    SELECT CASE Game_Board(2, 2)
+    SELECT CASE Game_State.board(2 * boardHeight + 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -661,7 +664,7 @@ SUB DrawGameBoard
     EndDraw P2PB_2
 
     BeginDraw P2PB_3
-    SELECT CASE Game_Board(3, 2)
+    SELECT CASE Game_State.board(3 * boardHeight + 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -688,7 +691,7 @@ SUB DrawGameBoard
     EndDraw P2PB_3
 
     BeginDraw P2PB_4
-    SELECT CASE Game_Board(4, 2)
+    SELECT CASE Game_State.board(4 * boardHeight + 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -715,7 +718,7 @@ SUB DrawGameBoard
     EndDraw P2PB_4
 
     BeginDraw P2PB_5
-    SELECT CASE Game_Board(5, 2)
+    SELECT CASE Game_State.board(5 * boardHeight + 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -742,7 +745,7 @@ SUB DrawGameBoard
     EndDraw P2PB_5
 
     BeginDraw P2PB_6
-    SELECT CASE Game_Board(6, 2)
+    SELECT CASE Game_State.board(6 * boardHeight + 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -769,7 +772,7 @@ SUB DrawGameBoard
     EndDraw P2PB_6
 
     BeginDraw P3PB_0
-    SELECT CASE Game_Board(0, 3)
+    SELECT CASE Game_State.board(0 * boardHeight + 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -796,7 +799,7 @@ SUB DrawGameBoard
     EndDraw P3PB_0
 
     BeginDraw P3PB_1
-    SELECT CASE Game_Board(1, 3)
+    SELECT CASE Game_State.board(1 * boardHeight + 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -823,7 +826,7 @@ SUB DrawGameBoard
     EndDraw P3PB_1
 
     BeginDraw P3PB_2
-    SELECT CASE Game_Board(2, 3)
+    SELECT CASE Game_State.board(2 * boardHeight + 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -850,7 +853,7 @@ SUB DrawGameBoard
     EndDraw P3PB_2
 
     BeginDraw P3PB_3
-    SELECT CASE Game_Board(3, 3)
+    SELECT CASE Game_State.board(3 * boardHeight + 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -877,7 +880,7 @@ SUB DrawGameBoard
     EndDraw P3PB_3
 
     BeginDraw P3PB_4
-    SELECT CASE Game_Board(4, 3)
+    SELECT CASE Game_State.board(4 * boardHeight + 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -904,7 +907,7 @@ SUB DrawGameBoard
     EndDraw P3PB_4
 
     BeginDraw P3PB_5
-    SELECT CASE Game_Board(5, 3)
+    SELECT CASE Game_State.board(5 * boardHeight + 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -931,7 +934,7 @@ SUB DrawGameBoard
     EndDraw P3PB_5
 
     BeginDraw P3PB_6
-    SELECT CASE Game_Board(6, 3)
+    SELECT CASE Game_State.board(6 * boardHeight + 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -958,7 +961,7 @@ SUB DrawGameBoard
     EndDraw P3PB_6
 
     BeginDraw P4PB_0
-    SELECT CASE Game_Board(0, 4)
+    SELECT CASE Game_State.board(0 * boardHeight + 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -985,7 +988,7 @@ SUB DrawGameBoard
     EndDraw P4PB_0
 
     BeginDraw P4PB_1
-    SELECT CASE Game_Board(1, 4)
+    SELECT CASE Game_State.board(1 * boardHeight + 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1012,7 +1015,7 @@ SUB DrawGameBoard
     EndDraw P4PB_1
 
     BeginDraw P4PB_2
-    SELECT CASE Game_Board(2, 4)
+    SELECT CASE Game_State.board(2 * boardHeight + 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1039,7 +1042,7 @@ SUB DrawGameBoard
     EndDraw P4PB_2
 
     BeginDraw P4PB_3
-    SELECT CASE Game_Board(3, 4)
+    SELECT CASE Game_State.board(3 * boardHeight + 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1066,7 +1069,7 @@ SUB DrawGameBoard
     EndDraw P4PB_3
 
     BeginDraw P4PB_4
-    SELECT CASE Game_Board(4, 4)
+    SELECT CASE Game_State.board(4 * boardHeight + 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1093,7 +1096,7 @@ SUB DrawGameBoard
     EndDraw P4PB_4
 
     BeginDraw P4PB_5
-    SELECT CASE Game_Board(5, 4)
+    SELECT CASE Game_State.board(5 * boardHeight + 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1120,7 +1123,7 @@ SUB DrawGameBoard
     EndDraw P4PB_5
 
     BeginDraw P4PB_6
-    SELECT CASE Game_Board(6, 4)
+    SELECT CASE Game_State.board(6 * boardHeight + 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1147,7 +1150,7 @@ SUB DrawGameBoard
     EndDraw P4PB_6
 
     BeginDraw P5PB_0
-    SELECT CASE Game_Board(0, 5)
+    SELECT CASE Game_State.board(0 * boardHeight + 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1174,7 +1177,7 @@ SUB DrawGameBoard
     EndDraw P5PB_0
 
     BeginDraw P5PB_1
-    SELECT CASE Game_Board(1, 5)
+    SELECT CASE Game_State.board(1 * boardHeight + 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1201,7 +1204,7 @@ SUB DrawGameBoard
     EndDraw P5PB_1
 
     BeginDraw P5PB_2
-    SELECT CASE Game_Board(2, 5)
+    SELECT CASE Game_State.board(2 * boardHeight + 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1228,7 +1231,7 @@ SUB DrawGameBoard
     EndDraw P5PB_2
 
     BeginDraw P5PB_3
-    SELECT CASE Game_Board(3, 5)
+    SELECT CASE Game_State.board(3 * boardHeight + 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1255,7 +1258,7 @@ SUB DrawGameBoard
     EndDraw P5PB_3
 
     BeginDraw P5PB_4
-    SELECT CASE Game_Board(4, 5)
+    SELECT CASE Game_State.board(4 * boardHeight + 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1282,7 +1285,7 @@ SUB DrawGameBoard
     EndDraw P5PB_4
 
     BeginDraw P5PB_5
-    SELECT CASE Game_Board(5, 5)
+    SELECT CASE Game_State.board(5 * boardHeight + 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1309,7 +1312,7 @@ SUB DrawGameBoard
     EndDraw P5PB_5
 
     BeginDraw P5PB_6
-    SELECT CASE Game_Board(6, 5)
+    SELECT CASE Game_State.board(6 * boardHeight + 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1338,14 +1341,16 @@ END SUB
 
 ' Updates all buttons, labels and the game board when needed
 SUB UpdateUI
+    SHARED Game_State AS Game
+
     ' Disable houseful columns
-    Control(BT1).Disabled = NOT Game_IsValidMove(0) OR GameBusy
-    Control(BT2).Disabled = NOT Game_IsValidMove(1) OR GameBusy
-    Control(BT3).Disabled = NOT Game_IsValidMove(2) OR GameBusy
-    Control(BT4).Disabled = NOT Game_IsValidMove(3) OR GameBusy
-    Control(BT5).Disabled = NOT Game_IsValidMove(4) OR GameBusy
-    Control(BT6).Disabled = NOT Game_IsValidMove(5) OR GameBusy
-    Control(BT7).Disabled = NOT Game_IsValidMove(6) OR GameBusy
+    Control(BT1).Disabled = NOT Game_IsValidMove(Game_State, 0) OR GameBusy
+    Control(BT2).Disabled = NOT Game_IsValidMove(Game_State, 1) OR GameBusy
+    Control(BT3).Disabled = NOT Game_IsValidMove(Game_State, 2) OR GameBusy
+    Control(BT4).Disabled = NOT Game_IsValidMove(Game_State, 3) OR GameBusy
+    Control(BT5).Disabled = NOT Game_IsValidMove(Game_State, 4) OR GameBusy
+    Control(BT6).Disabled = NOT Game_IsValidMove(Game_State, 5) OR GameBusy
+    Control(BT7).Disabled = NOT Game_IsValidMove(Game_State, 6) OR GameBusy
 
     ' Draw the game board
     IF Control(HelpMenuShowAIThinking).Value OR NOT GameBusy THEN DrawGameBoard
@@ -1355,13 +1360,15 @@ SUB UpdateUI
     Caption(ComputerTimeLB) = RIGHT$("0" + LTRIM$(STR$(INT(ComputerTime / 3600))), 2) + ":" + RIGHT$("0" + LTRIM$(STR$(INT((ComputerTime MOD 3600) / 60))), 2) + ":" + RIGHT$("0" + LTRIM$(STR$(ComputerTime MOD 60)), 2)
 
     ' Update the log pane
-    DIM engineLog AS STRING: engineLog = Game_GetEngineLog
+    DIM engineLog AS STRING: engineLog = Game_GetEngineLog(Game_State)
     IF LEN(engineLog) > 0 THEN AddItem LogListBox, engineLog
 END SUB
 
 ' Exits the game after checking with the user
 SUB OnExit
-    IF NOT Game_IsBoardFull AND Game_GetWinner(False) = GAME_BOARD_PLAYER_NONE AND Game_GetMoves > 0 THEN
+    SHARED Game_State AS Game
+
+    IF NOT Game_IsBoardFull(Game_State) AND Game_GetWinner(Game_State, False) = GAME_BOARD_PLAYER_NONE AND Game_GetMoves(Game_State) > 0 THEN
         IF MessageBox("A game is in progress.\nAre you sure you want to quit now?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
             IF __UI_UnloadSignal THEN __UI_UnloadSignal = False
             EXIT SUB
@@ -1373,13 +1380,15 @@ END SUB
 
 ' Starts a new game. If a game is active then it checks with the user before resetting everything
 SUB OnNewGame
-    IF NOT Game_IsBoardFull AND Game_GetWinner(False) = GAME_BOARD_PLAYER_NONE AND Game_GetMoves > 0 THEN
+    SHARED Game_State AS Game
+
+    IF NOT Game_IsBoardFull(Game_State) AND Game_GetWinner(Game_State, False) = GAME_BOARD_PLAYER_NONE AND Game_GetMoves(Game_State) > 0 THEN
         IF MessageBox("A game is in progress.\nAre you sure you want to end this game?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
             EXIT SUB
         END IF
     END IF
 
-    Game_Reset
+    Game_Reset Game_State
     PlayerTime = 0!
     ComputerTime = 0!
     Caption(PlayerLastMoveLB) = "0"
@@ -1390,8 +1399,10 @@ END SUB
 
 ' This should be called when a button is clicked
 SUB OnButtonClick (id AS LONG)
+    SHARED Game_State AS Game
+
     ' Don't allow reentry by the user if we are already processing a player move
-    IF GameBusy OR Game_GetPlayer = GAME_BOARD_PLAYER_X THEN EXIT SUB
+    IF GameBusy OR Game_GetPlayer(Game_State) = GAME_BOARD_PLAYER_X THEN EXIT SUB
 
     ' Set the busy flag to true until the player finishes playing
     GameBusy = True
@@ -1409,11 +1420,11 @@ SUB OnButtonClick (id AS LONG)
     END SELECT
 
     ' Player's move
-    IF Game_PlayMove(i) THEN
+    IF Game_PlayMove(Game_State, i) THEN
         Caption(PlayerLastMoveLB) = LTRIM$(STR$(i + 1))
 
         ' Check if the player won
-        DIM winner AS _UNSIGNED _BYTE: winner = Game_GetWinner(True)
+        DIM winner AS _UNSIGNED _BYTE: winner = Game_GetWinner(Game_State, True)
 
         ' We call DrawBoard here to draw the winning positions
         DrawGameBoard
@@ -1423,7 +1434,7 @@ SUB OnButtonClick (id AS LONG)
             Caption(PlayerScoreLB) = LTRIM$(STR$(VAL(Caption(PlayerScoreLB)) + 1))
             MessageBox "You win!", Caption(FourUp), MsgBox_Information
             OnNewGame
-        ELSEIF Game_IsBoardFull THEN
+        ELSEIF Game_IsBoardFull(Game_State) THEN
             AddItem LogListBox, "It's a draw!"
             MessageBox "It's a draw!", Caption(FourUp), MsgBox_Information
             OnNewGame
@@ -1431,12 +1442,12 @@ SUB OnButtonClick (id AS LONG)
 
         ' Computer's move
         AddItem LogListBox, "Thinking..."
-        i = Game_GetBestMove(Game_GetPlayer)
-        IF Game_PlayMove(i) THEN
+        i = Game_GetBestMove(Game_State, Game_GetPlayer(Game_State))
+        IF Game_PlayMove(Game_State, i) THEN
             Caption(ComputerLastMoveLB) = LTRIM$(STR$(i + 1))
 
             ' Check if the computer won
-            winner = Game_GetWinner(True)
+            winner = Game_GetWinner(Game_State, True)
 
             ' We call DrawBoard here to draw the winning positions
             DrawGameBoard
@@ -1446,7 +1457,7 @@ SUB OnButtonClick (id AS LONG)
                 Caption(ComputerScoreLB) = LTRIM$(STR$(VAL(Caption(ComputerScoreLB)) + 1))
                 MessageBox "I win!", Caption(FourUp), MsgBox_Information
                 OnNewGame
-            ELSEIF Game_IsBoardFull THEN
+            ELSEIF Game_IsBoardFull(Game_State) THEN
                 AddItem LogListBox, "It's a draw!"
                 MessageBox "It's a draw!", Caption(FourUp), MsgBox_Information
                 OnNewGame
@@ -1461,8 +1472,10 @@ END SUB
 
 ': Event procedures: ---------------------------------------------------------------
 SUB __UI_BeforeInit
+    SHARED Game_State AS Game
+
     ' This will create a 7 x 6 grid game with the default solver search depth
-    Game_Initialize 7, 6, 0
+    Game_Initialize Game_State, 7, 6, 0
 END SUB
 
 SUB __UI_OnLoad
@@ -1472,18 +1485,20 @@ SUB __UI_OnLoad
 END SUB
 
 SUB __UI_BeforeUpdateDisplay
+    SHARED Game_State AS Game
+
     'This event occurs at approximately 60 frames per second.
     'You can change the update frequency by calling SetFrameRate DesiredRate%
 
     ' Update the UI, board and stuff
     UpdateUI
 
-    IF Game_GetPlayer = GAME_BOARD_PLAYER_X THEN
+    IF Game_GetPlayer(Game_State) = GAME_BOARD_PLAYER_X THEN
         ' Tick AI time only if game has started
-        IF Game_GetMoves > 0 AND GameBusy THEN ComputerTime = ComputerTime + __UI_FrameRate
+        IF Game_GetMoves(Game_State) > 0 AND GameBusy THEN ComputerTime = ComputerTime + __UI_FrameRate
     ELSE
         ' Tick player time only if game has started
-        IF Game_GetMoves > 0 AND NOT GameBusy THEN PlayerTime = PlayerTime + __UI_FrameRate
+        IF Game_GetMoves(Game_State) > 0 AND NOT GameBusy THEN PlayerTime = PlayerTime + __UI_FrameRate
     END IF
 END SUB
 
@@ -1495,6 +1510,7 @@ SUB __UI_BeforeUnload
 END SUB
 
 SUB __UI_Click (id AS LONG)
+    SHARED Game_State AS Game
 
     SELECT CASE id
         CASE GameMenuExit
@@ -1504,10 +1520,10 @@ SUB __UI_Click (id AS LONG)
             MessageBox "Four Up: Classic Connect 4 game\n\nCopyright (c) 2024 Samuel Gomes\n\nhttps://github.com/a740g/", Caption(FourUp) + " - About", MsgBox_Information
 
         CASE GameMenuUndo
-            IF NOT GameBusy AND Game_GetPlayer = GAME_BOARD_PLAYER_O AND Game_GetMoves > 1 THEN
+            IF NOT GameBusy AND Game_GetPlayer(Game_State) = GAME_BOARD_PLAYER_O AND Game_GetMoves(Game_State) > 1 THEN
                 GameBusy = True
-                Game_UndoMove ' undo AI move
-                Game_UndoMove ' undo player move
+                Game_UndoMove Game_State ' undo AI move
+                Game_UndoMove Game_State ' undo player move
                 GameBusy = False
             END IF
 
@@ -1661,15 +1677,15 @@ SUB __UI_Click (id AS LONG)
 
         CASE GameMenuDifficulty
             __UI_DoEvents ' let the interface redraw before the inputbox kicks in
-            DIM depthStr AS STRING: depthStr = _INPUTBOX$(Caption(FourUp) + " - Difficulty", "Enter a value between 0 and 256:", LTRIM$(STR$(Game_GetSolverMaxDepth)))
+            DIM depthStr AS STRING: depthStr = _INPUTBOX$(Caption(FourUp) + " - Difficulty", "Enter a value between 0 and 256:", LTRIM$(STR$(Game_GetSolverMaxDepth(Game_State))))
             DIM depth AS LONG: depth = VAL(depthStr)
             IF depth > 0 AND depth < 256 THEN
                 IF depth > 10 THEN
                     IF MessageBox("Difficulty level" + STR$(depth) + " may slow down the game.\n\nAre you sure?", Caption(FourUp) + " - Difficulty", MsgBox_YesNo OR MsgBox_Question) = MsgBox_Yes THEN
-                        Game_SetSolverMaxDepth depth
+                        Game_SetSolverMaxDepth Game_State, depth
                     END IF
                 ELSE
-                    Game_SetSolverMaxDepth depth
+                    Game_SetSolverMaxDepth Game_State, depth
                 END IF
             ELSEIF LEN(depthStr) > 0 THEN
                 MessageBox "Invalid value: " + depthStr, Caption(FourUp) + " - Difficulty", MsgBox_Exclamation
@@ -1684,7 +1700,7 @@ SUB __UI_Click (id AS LONG)
         CASE HelpMenuGiveMeAHint
             IF NOT GameBusy THEN
                 GameBusy = True
-                MessageBox "Try column" + STR$(Game_GetBestMove(Game_GetPlayer) + 1) + ".", Caption(FourUp) + " - Hint", MsgBox_Information
+                MessageBox "Try column" + STR$(Game_GetBestMove(Game_State, Game_GetPlayer(Game_State)) + 1) + ".", Caption(FourUp) + " - Hint", MsgBox_Information
                 GameBusy = False
             END IF
 
