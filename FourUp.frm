@@ -6,11 +6,12 @@ SUB __UI_LoadForm
 
     DIM __UI_NewID AS LONG, __UI_RegisterResult AS LONG
 
-    __UI_NewID = __UI_NewControl(__UI_Type_Form, "FourUp", 530, 335, 0, 0, 0)
+    __UI_NewID = __UI_NewControl(__UI_Type_Form, "FourUp", 530, 336, 0, 0, 0)
     __UI_RegisterResult = 0
     SetCaption __UI_NewID, "Four Up"
     Control(__UI_NewID).Font = SetFont("segoeui.ttf", 12)
     Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).CanResize = True
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuBar, "GameMenu", 46, 22, 8, 0, 0)
     __UI_RegisterResult = 0
@@ -22,10 +23,10 @@ SUB __UI_LoadForm
     SetCaption __UI_NewID, "&Help"
     Control(__UI_NewID).HasBorder = False
 
-    __UI_NewID = __UI_NewControl(__UI_Type_Frame, "Frame1", 285, 236, 10, 33, 0)
+    __UI_NewID = __UI_NewControl(__UI_Type_Frame, "Frame1", 285, 293, 10, 33, 0)
     __UI_RegisterResult = 0
     Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Value = 42
+    Control(__UI_NewID).Value = 1
     Control(__UI_NewID).BorderSize = 1
 
     __UI_NewID = __UI_NewControl(__UI_Type_Frame, "PlayerO", 221, 80, 300, 33, 0)
@@ -42,12 +43,6 @@ SUB __UI_LoadForm
     Control(__UI_NewID).Value = 6
     Control(__UI_NewID).BorderSize = 1
 
-    __UI_NewID = __UI_NewControl(__UI_Type_Frame, "Frame4", 285, 50, 10, 276, 0)
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Value = 7
-    Control(__UI_NewID).BorderSize = 1
-
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuNew", 68, 20, 0, 4, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
     SetCaption __UI_NewID, "&New"
@@ -56,9 +51,61 @@ SUB __UI_LoadForm
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuDifficulty", 106, 20, 0, 24, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&Difficulty...-"
+    SetCaption __UI_NewID, "&Difficulty..."
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("F3", __UI_NewID)
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuBoardSize", 106, 20, 0, 44, __UI_GetID("GameMenu"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Board Size-"
+    Control(__UI_NewID).HasBorder = False
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "BoardSize5x4", 120, 20, 0, 4, __UI_GetID("GameMenuBoardSize"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "5 x 4 (Mini)"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "BoardSize6x5", 120, 20, 0, 24, __UI_GetID("GameMenuBoardSize"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "6 x 5 (Small)"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "BoardSize7x6", 120, 20, 0, 44, __UI_GetID("GameMenuBoardSize"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "7 x 6 (Classic)"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+    Control(__UI_NewID).Value = True
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "BoardSize8x7", 120, 20, 0, 64, __UI_GetID("GameMenuBoardSize"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "8 x 7 (Large)"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "BoardSize9x6", 120, 20, 0, 84, __UI_GetID("GameMenuBoardSize"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "9 x 6 (Wide)-"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "BoardSizeCustom", 120, 20, 0, 108, __UI_GetID("GameMenuBoardSize"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Custom..."
+    Control(__UI_NewID).HasBorder = False
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuUndo", 78, 20, 0, 71, __UI_GetID("GameMenu"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Undo-"
+    Control(__UI_NewID).HasBorder = False
+    __UI_RegisterResult = RegisterKeyCombo("Ctrl+Z", __UI_NewID)
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuExit", 63, 20, 0, 98, __UI_GetID("GameMenu"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "E&xit"
+    Control(__UI_NewID).HasBorder = False
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "HelpMenuHowTo", 93, 20, 0, 4, __UI_GetID("HelpMenu"))
     __UI_RegisterResult = 0
@@ -78,468 +125,19 @@ SUB __UI_LoadForm
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("Shift+F1", __UI_NewID)
 
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P0PB_0", 33, 33, 9, 195, __UI_GetID("Frame1"))
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "HelpMenuAboutFourUp", 131, 20, 0, 71, __UI_GetID("HelpMenu"))
     __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
+    SetCaption __UI_NewID, "&About Four Up..."
+    Control(__UI_NewID).HasBorder = False
 
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P0PB_1", 33, 33, 48, 195, __UI_GetID("Frame1"))
+    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "BoardPB", 275, 283, 5, 5, __UI_GetID("Frame1"))
     __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
+    Control(__UI_NewID).Stretch = False
+    Control(__UI_NewID).Font = SetFont("segoeui.ttf", 12)
     Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P0PB_2", 33, 33, 87, 195, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P0PB_3", 33, 33, 126, 195, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P0PB_4", 33, 33, 165, 195, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P0PB_5", 33, 33, 204, 195, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P0PB_6", 33, 33, 243, 195, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P1PB_0", 33, 33, 9, 158, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P1PB_1", 33, 33, 48, 158, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P1PB_2", 33, 33, 87, 158, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P1PB_3", 33, 33, 126, 158, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P1PB_4", 33, 33, 165, 158, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P1PB_5", 33, 33, 204, 158, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P1PB_6", 33, 33, 243, 158, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P2PB_0", 33, 33, 9, 121, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P2PB_1", 33, 33, 48, 120, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P2PB_2", 33, 33, 87, 120, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P2PB_3", 33, 33, 126, 120, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P2PB_4", 33, 33, 165, 120, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P2PB_5", 33, 33, 204, 120, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P2PB_6", 33, 33, 243, 120, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P3PB_0", 33, 33, 9, 83, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P3PB_1", 33, 33, 48, 84, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P3PB_2", 33, 33, 87, 84, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P3PB_3", 33, 33, 126, 84, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P3PB_4", 33, 33, 165, 84, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P3PB_5", 33, 33, 204, 82, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P3PB_6", 33, 33, 243, 82, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P4PB_0", 33, 33, 9, 47, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P4PB_1", 33, 33, 48, 47, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P4PB_2", 33, 33, 87, 47, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P4PB_3", 33, 33, 126, 47, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P4PB_4", 33, 33, 165, 47, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P4PB_5", 33, 33, 204, 47, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P4PB_6", 33, 33, 243, 47, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-    Control(__UI_NewID).AutoSize = True
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P5PB_0", 33, 33, 9, 10, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P5PB_1", 33, 33, 48, 10, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P5PB_2", 33, 33, 87, 10, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P5PB_3", 33, 33, 126, 10, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P5PB_4", 33, 33, 165, 10, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P5PB_5", 33, 33, 204, 10, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
-
-    __UI_NewID = __UI_NewControl(__UI_Type_PictureBox, "P5PB_6", 33, 33, 243, 10, __UI_GetID("Frame1"))
-    __UI_RegisterResult = 0
-    Control(__UI_NewID).Stretch = True
-    Control(__UI_NewID).Font = SetFont("", 16)
-    Control(__UI_NewID).ForeColor = _RGB32(255, 255, 255)
-    Control(__UI_NewID).BackColor = _RGB32(0, 0, 255)
-    Control(__UI_NewID).HasBorder = True
-    Control(__UI_NewID).Align = __UI_Center
-    Control(__UI_NewID).VAlign = __UI_Middle
-    Control(__UI_NewID).BorderSize = 2
+    Control(__UI_NewID).BackColor = _RGB32(28, 36, 52)
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).CanHaveFocus = True
 
     __UI_NewID = __UI_NewControl(__UI_Type_Label, "ScoreLB", 32, 21, 16, 10, __UI_GetID("PlayerO"))
     __UI_RegisterResult = 0
@@ -582,48 +180,6 @@ SUB __UI_LoadForm
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).VAlign = __UI_Middle
     Control(__UI_NewID).AutoSize = True
-
-    __UI_NewID = __UI_NewControl(__UI_Type_Button, "BT1", 33, 33, 9, 9, __UI_GetID("Frame4"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&1"
-    Control(__UI_NewID).HasBorder = False
-    Control(__UI_NewID).CanHaveFocus = True
-
-    __UI_NewID = __UI_NewControl(__UI_Type_Button, "BT2", 33, 33, 48, 9, __UI_GetID("Frame4"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&2"
-    Control(__UI_NewID).HasBorder = False
-    Control(__UI_NewID).CanHaveFocus = True
-
-    __UI_NewID = __UI_NewControl(__UI_Type_Button, "BT3", 33, 33, 87, 9, __UI_GetID("Frame4"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&3"
-    Control(__UI_NewID).HasBorder = False
-    Control(__UI_NewID).CanHaveFocus = True
-
-    __UI_NewID = __UI_NewControl(__UI_Type_Button, "BT4", 33, 33, 126, 9, __UI_GetID("Frame4"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&4"
-    Control(__UI_NewID).HasBorder = False
-    Control(__UI_NewID).CanHaveFocus = True
-
-    __UI_NewID = __UI_NewControl(__UI_Type_Button, "BT5", 33, 33, 165, 9, __UI_GetID("Frame4"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&5"
-    Control(__UI_NewID).HasBorder = False
-    Control(__UI_NewID).CanHaveFocus = True
-
-    __UI_NewID = __UI_NewControl(__UI_Type_Button, "BT6", 33, 33, 204, 9, __UI_GetID("Frame4"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&6"
-    Control(__UI_NewID).HasBorder = False
-    Control(__UI_NewID).CanHaveFocus = True
-
-    __UI_NewID = __UI_NewControl(__UI_Type_Button, "BT7", 33, 33, 243, 9, __UI_GetID("Frame4"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&7"
-    Control(__UI_NewID).HasBorder = False
-    Control(__UI_NewID).CanHaveFocus = True
 
     __UI_NewID = __UI_NewControl(__UI_Type_ListBox, "LogListBox", 221, 118, 300, 208, 0)
     __UI_RegisterResult = 0
@@ -678,22 +234,6 @@ SUB __UI_LoadForm
     Control(__UI_NewID).VAlign = __UI_Middle
     Control(__UI_NewID).AutoSize = True
 
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuUndo", 78, 20, 0, 51, __UI_GetID("GameMenu"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&Undo-"
-    Control(__UI_NewID).HasBorder = False
-    __UI_RegisterResult = RegisterKeyCombo("Ctrl+Z", __UI_NewID)
-
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "HelpMenuAboutFourUp", 131, 20, 0, 71, __UI_GetID("HelpMenu"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&About Four Up..."
-    Control(__UI_NewID).HasBorder = False
-
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuExit", 63, 20, 0, 78, __UI_GetID("GameMenu"))
-    __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "E&xit"
-    Control(__UI_NewID).HasBorder = False
-
 END SUB
 
 SUB __UI_AssignIDs
@@ -703,67 +243,28 @@ SUB __UI_AssignIDs
     Frame1 = __UI_GetID("Frame1")
     PlayerO = __UI_GetID("PlayerO")
     ComputerX = __UI_GetID("ComputerX")
-    Frame4 = __UI_GetID("Frame4")
     GameMenuNew = __UI_GetID("GameMenuNew")
     GameMenuDifficulty = __UI_GetID("GameMenuDifficulty")
+    GameMenuBoardSize = __UI_GetID("GameMenuBoardSize")
+    BoardSize5x4 = __UI_GetID("BoardSize5x4")
+    BoardSize6x5 = __UI_GetID("BoardSize6x5")
+    BoardSize7x6 = __UI_GetID("BoardSize7x6")
+    BoardSize8x7 = __UI_GetID("BoardSize8x7")
+    BoardSize9x6 = __UI_GetID("BoardSize9x6")
+    BoardSizeCustom = __UI_GetID("BoardSizeCustom")
+    GameMenuUndo = __UI_GetID("GameMenuUndo")
+    GameMenuExit = __UI_GetID("GameMenuExit")
     HelpMenuHowTo = __UI_GetID("HelpMenuHowTo")
     HelpMenuShowAIThinking = __UI_GetID("HelpMenuShowAIThinking")
     HelpMenuGiveMeAHint = __UI_GetID("HelpMenuGiveMeAHint")
-    P0PB_0 = __UI_GetID("P0PB_0")
-    P0PB_1 = __UI_GetID("P0PB_1")
-    P0PB_2 = __UI_GetID("P0PB_2")
-    P0PB_3 = __UI_GetID("P0PB_3")
-    P0PB_4 = __UI_GetID("P0PB_4")
-    P0PB_5 = __UI_GetID("P0PB_5")
-    P0PB_6 = __UI_GetID("P0PB_6")
-    P1PB_0 = __UI_GetID("P1PB_0")
-    P1PB_1 = __UI_GetID("P1PB_1")
-    P1PB_2 = __UI_GetID("P1PB_2")
-    P1PB_3 = __UI_GetID("P1PB_3")
-    P1PB_4 = __UI_GetID("P1PB_4")
-    P1PB_5 = __UI_GetID("P1PB_5")
-    P1PB_6 = __UI_GetID("P1PB_6")
-    P2PB_0 = __UI_GetID("P2PB_0")
-    P2PB_1 = __UI_GetID("P2PB_1")
-    P2PB_2 = __UI_GetID("P2PB_2")
-    P2PB_3 = __UI_GetID("P2PB_3")
-    P2PB_4 = __UI_GetID("P2PB_4")
-    P2PB_5 = __UI_GetID("P2PB_5")
-    P2PB_6 = __UI_GetID("P2PB_6")
-    P3PB_0 = __UI_GetID("P3PB_0")
-    P3PB_1 = __UI_GetID("P3PB_1")
-    P3PB_2 = __UI_GetID("P3PB_2")
-    P3PB_3 = __UI_GetID("P3PB_3")
-    P3PB_4 = __UI_GetID("P3PB_4")
-    P3PB_5 = __UI_GetID("P3PB_5")
-    P3PB_6 = __UI_GetID("P3PB_6")
-    P4PB_0 = __UI_GetID("P4PB_0")
-    P4PB_1 = __UI_GetID("P4PB_1")
-    P4PB_2 = __UI_GetID("P4PB_2")
-    P4PB_3 = __UI_GetID("P4PB_3")
-    P4PB_4 = __UI_GetID("P4PB_4")
-    P4PB_5 = __UI_GetID("P4PB_5")
-    P4PB_6 = __UI_GetID("P4PB_6")
-    P5PB_0 = __UI_GetID("P5PB_0")
-    P5PB_1 = __UI_GetID("P5PB_1")
-    P5PB_2 = __UI_GetID("P5PB_2")
-    P5PB_3 = __UI_GetID("P5PB_3")
-    P5PB_4 = __UI_GetID("P5PB_4")
-    P5PB_5 = __UI_GetID("P5PB_5")
-    P5PB_6 = __UI_GetID("P5PB_6")
+    HelpMenuAboutFourUp = __UI_GetID("HelpMenuAboutFourUp")
+    BoardPB = __UI_GetID("BoardPB")
     ScoreLB = __UI_GetID("ScoreLB")
     LastMoveLB = __UI_GetID("LastMoveLB")
     TimeLB = __UI_GetID("TimeLB")
     ScoreLB2 = __UI_GetID("ScoreLB2")
     LastMoveLB2 = __UI_GetID("LastMoveLB2")
     TimeLB2 = __UI_GetID("TimeLB2")
-    BT1 = __UI_GetID("BT1")
-    BT2 = __UI_GetID("BT2")
-    BT3 = __UI_GetID("BT3")
-    BT4 = __UI_GetID("BT4")
-    BT5 = __UI_GetID("BT5")
-    BT6 = __UI_GetID("BT6")
-    BT7 = __UI_GetID("BT7")
     LogListBox = __UI_GetID("LogListBox")
     PlayerScoreLB = __UI_GetID("PlayerScoreLB")
     PlayerLastMoveLB = __UI_GetID("PlayerLastMoveLB")
@@ -771,7 +272,4 @@ SUB __UI_AssignIDs
     ComputerScoreLB = __UI_GetID("ComputerScoreLB")
     ComputerLastMoveLB = __UI_GetID("ComputerLastMoveLB")
     ComputerTimeLB = __UI_GetID("ComputerTimeLB")
-    GameMenuUndo = __UI_GetID("GameMenuUndo")
-    HelpMenuAboutFourUp = __UI_GetID("HelpMenuAboutFourUp")
-    GameMenuExit = __UI_GetID("GameMenuExit")
 END SUB
