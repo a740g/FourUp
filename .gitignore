@@ -357,4 +357,4 @@ healthchecksdb
 *.command
 
 # Game settings
-*.ini
+FourUp.ini
