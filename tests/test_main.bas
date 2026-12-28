@@ -66,16 +66,19 @@ SUB Test_LogStats (label AS STRING, ctx AS Game, moveCol AS _UNSIGNED _BYTE)
     Test_PrintDiag "    " + label + ": move=" + _TOSTR$(moveCol + 1) + " score=" + _TOSTR$(Game_GetLastScore(ctx)) + " nodes=" + _TOSTR$(Game_GetLastNodes(ctx)) + " pv=[" + Game_GetLastPV(ctx) + "]"
 END SUB
 
-''' @brief Counts occupied cells currently stored on ctx.board.
+''' @brief Counts occupied cells currently stored on the board.
 ''' @param ctx Game context instance.
 ''' @return Total number of non-empty cells on the board.
 FUNCTION Test_CountOccupiedCells (ctx AS Game) AS LONG
-    DIM AS LONG boardIdx, maxCells, count
+    DIM AS LONG columnIndex, rowIndex, boardWidth, boardHeight, count
 
-    maxCells = (ctx.boardMaxX + 1&) * (ctx.boardMaxY + 1&)
-    FOR boardIdx = 0 TO maxCells - 1
-        IF ctx.board(boardIdx) <> GAME_BOARD_PLAYER_NONE THEN count = count + 1
-    NEXT boardIdx
+    boardWidth = Game_GetBoardWidth(ctx)
+    boardHeight = Game_GetBoardHeight(ctx)
+    FOR columnIndex = 0 TO boardWidth - 1
+        FOR rowIndex = 0 TO boardHeight - 1
+            IF Game_GetCell(ctx, columnIndex, rowIndex) <> GAME_BOARD_PLAYER_NONE THEN count = count + 1
+        NEXT rowIndex
+    NEXT columnIndex
 
     Test_CountOccupiedCells = count
 END FUNCTION
@@ -94,22 +97,13 @@ SUB Test_PlaySequence (ctx AS Game, moveDigits AS STRING)
     NEXT index
 END SUB
 
-''' @brief Gets a single cell from ctx.board using 1D column-major indexing.
-''' @param ctx Game context instance.
-''' @param columnIndex Zero-based column index.
-''' @param rowIndex Zero-based row index.
-''' @return Cell value stored at (columnIndex, rowIndex).
-FUNCTION Test_GetCell (ctx AS Game, columnIndex AS _UNSIGNED _BYTE, rowIndex AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
-    Test_GetCell = ctx.board(columnIndex * (ctx.boardMaxY + 1&) + rowIndex)
-END FUNCTION
-
-''' @brief Sets a single cell directly on ctx.board for unit test setup.
+''' @brief Sets a single cell directly on ctx.board for white-box unit test setup.
 ''' @param ctx Game context instance.
 ''' @param columnIndex Zero-based column index.
 ''' @param rowIndex Zero-based row index.
 ''' @param player GAME_BOARD_PLAYER_O, GAME_BOARD_PLAYER_X, or GAME_BOARD_PLAYER_NONE.
 SUB Test_SetCell (ctx AS Game, columnIndex AS _UNSIGNED _BYTE, rowIndex AS _UNSIGNED _BYTE, player AS _UNSIGNED _BYTE)
-    ctx.board(columnIndex * (ctx.boardMaxY + 1&) + rowIndex) = player
+    ctx.board(columnIndex * Game_GetBoardHeight(ctx) + rowIndex) = player
 END SUB
 
 ''' @brief Verifies default initialization, log clearing, and full state reset behavior.
@@ -120,8 +114,10 @@ SUB Test_InitializeAndReset ()
     IF TEST_ABORTED THEN EXIT SUB
 
     Game_Initialize ctx, 0, 0, 0
-    TEST_CHECK ctx.boardMaxX = GAME_BOARD_DEFAULT_MAX_X, "default boardMaxX"
-    TEST_CHECK ctx.boardMaxY = GAME_BOARD_DEFAULT_MAX_Y, "default boardMaxY"
+    TEST_CHECK Game_GetBoardWidth(ctx) = GAME_BOARD_DEFAULT_MAX_X + 1, "default board width"
+    TEST_CHECK Game_GetBoardHeight(ctx) = GAME_BOARD_DEFAULT_MAX_Y + 1, "default board height"
+    TEST_CHECK Game_GetCell(ctx, 7, 0) = GAME_BOARD_PLAYER_NONE, "out-of-range column returns NONE"
+    TEST_CHECK Game_GetCell(ctx, 0, 6) = GAME_BOARD_PLAYER_NONE, "out-of-range row returns NONE"
     TEST_CHECK Game_GetSolverMaxDepth(ctx) = GAME_SOLVER_DEFAULT_DEPTH, "default solver depth"
     TEST_CHECK Game_GetPlayer(ctx) = GAME_BOARD_PLAYER_O, "starting player is O"
     TEST_CHECK Game_GetMoves(ctx) = 0, "starting moves is 0"
@@ -143,7 +139,7 @@ SUB Test_InitializeAndReset ()
     TEST_CHECK Game_GetLastNodes(ctx) = 0, "reset clears lastNodes"
     TEST_CHECK Game_GetLastScore(ctx) = 0, "reset clears lastScore"
     TEST_CHECK LEN(Game_GetLastPV(ctx)) = 0, "reset clears lastPV"
-    TEST_CHECK LEN(ctx.moveHistory) = 0, "reset clears move history"
+    TEST_CHECK LEN(Game_GetMoveHistory(ctx)) = 0, "reset clears move history"
     TEST_CHECK Test_CountOccupiedCells(ctx) = 0, "reset clears board"
     TEST_CHECK Game_GetEngineLog(ctx) = "Game board (7 x 6) reset", "reset log message"
 
@@ -158,8 +154,8 @@ SUB Test_CustomDimensionsAndDepth ()
     IF TEST_ABORTED THEN EXIT SUB
 
     Game_Initialize ctx, 8, 5, 4
-    TEST_CHECK ctx.boardMaxX = 7, "custom boardMaxX"
-    TEST_CHECK ctx.boardMaxY = 4, "custom boardMaxY"
+    TEST_CHECK Game_GetBoardWidth(ctx) = 8, "custom board width"
+    TEST_CHECK Game_GetBoardHeight(ctx) = 5, "custom board height"
     TEST_CHECK Game_GetSolverMaxDepth(ctx) = 4, "custom solver depth"
     TEST_CHECK Game_GetEngineLog(ctx) = "Solver depth: 4", "depth log message"
 
@@ -210,16 +206,16 @@ SUB Test_PlayGravityAndUndo ()
     TEST_REQUIRE Game_PlayMove(ctx, 3), "X plays col 3"
     TEST_REQUIRE Game_PlayMove(ctx, 3), "O plays col 3 again"
 
-    TEST_CHECK Test_GetCell(ctx, 3, 0) = GAME_BOARD_PLAYER_O, "row 0 has O"
-    TEST_CHECK Test_GetCell(ctx, 3, 1) = GAME_BOARD_PLAYER_X, "row 1 has X"
-    TEST_CHECK Test_GetCell(ctx, 3, 2) = GAME_BOARD_PLAYER_O, "row 2 has O"
-    TEST_CHECK Test_GetCell(ctx, 3, 3) = GAME_BOARD_PLAYER_NONE, "row 3 empty"
+    TEST_CHECK Game_GetCell(ctx, 3, 0) = GAME_BOARD_PLAYER_O, "row 0 has O"
+    TEST_CHECK Game_GetCell(ctx, 3, 1) = GAME_BOARD_PLAYER_X, "row 1 has X"
+    TEST_CHECK Game_GetCell(ctx, 3, 2) = GAME_BOARD_PLAYER_O, "row 2 has O"
+    TEST_CHECK Game_GetCell(ctx, 3, 3) = GAME_BOARD_PLAYER_NONE, "row 3 empty"
     TEST_CHECK Game_GetMoves(ctx) = 3, "3 moves recorded"
     TEST_CHECK Game_GetPlayer(ctx) = GAME_BOARD_PLAYER_X, "turn is X"
-    TEST_CHECK LEN(ctx.moveHistory) = 3, "history length 3"
+    TEST_CHECK LEN(Game_GetMoveHistory(ctx)) = 3, "history length 3"
 
     Game_UndoMove ctx
-    TEST_CHECK Test_GetCell(ctx, 3, 2) = GAME_BOARD_PLAYER_NONE, "undo removed top disc"
+    TEST_CHECK Game_GetCell(ctx, 3, 2) = GAME_BOARD_PLAYER_NONE, "undo removed top disc"
     TEST_CHECK Game_GetMoves(ctx) = 2, "moves decremented to 2"
     TEST_CHECK Game_GetPlayer(ctx) = GAME_BOARD_PLAYER_O, "turn reverted to O"
 
@@ -247,8 +243,8 @@ SUB Test_MultipleInstances ()
     Game_Initialize games(0), 7, 6, 4
     Game_Initialize games(1), 5, 4, 6
 
-    TEST_CHECK games(0).boardMaxX = 6 _ANDALSO games(0).boardMaxY = 5, "instance 0 dimensions intact"
-    TEST_CHECK games(1).boardMaxX = 4 _ANDALSO games(1).boardMaxY = 3, "instance 1 dimensions intact"
+    TEST_CHECK Game_GetBoardWidth(games(0)) = 7 _ANDALSO Game_GetBoardHeight(games(0)) = 6, "instance 0 dimensions intact"
+    TEST_CHECK Game_GetBoardWidth(games(1)) = 5 _ANDALSO Game_GetBoardHeight(games(1)) = 4, "instance 1 dimensions intact"
     TEST_CHECK Game_GetSolverMaxDepth(games(0)) = 4, "instance 0 depth intact"
     TEST_CHECK Game_GetSolverMaxDepth(games(1)) = 6, "instance 1 depth intact"
 
@@ -261,8 +257,8 @@ SUB Test_MultipleInstances ()
     TEST_CHECK Game_GetMoves(games(1)) = 3, "instance 1 moves unaffected by instance 0"
     TEST_CHECK Game_GetPlayer(games(0)) = GAME_BOARD_PLAYER_O, "instance 0 turn is O"
     TEST_CHECK Game_GetPlayer(games(1)) = GAME_BOARD_PLAYER_X, "instance 1 turn is X"
-    TEST_CHECK Test_GetCell(games(0), 3, 0) = GAME_BOARD_PLAYER_O, "instance 0 board intact"
-    TEST_CHECK Test_GetCell(games(1), 3, 0) = GAME_BOARD_PLAYER_NONE, "instance 1 board isolated from instance 0"
+    TEST_CHECK Game_GetCell(games(0), 3, 0) = GAME_BOARD_PLAYER_O, "instance 0 board intact"
+    TEST_CHECK Game_GetCell(games(1), 3, 0) = GAME_BOARD_PLAYER_NONE, "instance 1 board isolated from instance 0"
 
     ' Resetting instance 0 must not alter instance 1.
     Game_Reset games(0)
@@ -304,18 +300,18 @@ SUB Test_WinHorizontal ()
     Test_SetCell ctx, 6, 5, GAME_BOARD_PLAYER_O
 
     TEST_CHECK Game_GetWinner(ctx, _FALSE) = GAME_BOARD_PLAYER_O, "detects top-right horizontal O win"
-    TEST_CHECK Test_GetCell(ctx, 3, 5) = GAME_BOARD_PLAYER_O, "markSpots false leaves cell unchanged"
+    TEST_CHECK Game_GetCell(ctx, 3, 5) = GAME_BOARD_PLAYER_O, "markSpots false leaves cell unchanged"
 
     TEST_CHECK Game_GetWinner(ctx, _TRUE) = GAME_BOARD_PLAYER_O, "marks winning line and returns O"
-    TEST_CHECK Test_GetCell(ctx, 3, 5) = GAME_BOARD_PLAYER_O_WIN, "col 3 marked"
-    TEST_CHECK Test_GetCell(ctx, 4, 5) = GAME_BOARD_PLAYER_O_WIN, "col 4 marked"
-    TEST_CHECK Test_GetCell(ctx, 5, 5) = GAME_BOARD_PLAYER_O_WIN, "col 5 marked"
-    TEST_CHECK Test_GetCell(ctx, 6, 5) = GAME_BOARD_PLAYER_O_WIN, "col 6 marked"
+    TEST_CHECK Game_GetCell(ctx, 3, 5) = GAME_BOARD_PLAYER_O_WIN, "col 3 marked"
+    TEST_CHECK Game_GetCell(ctx, 4, 5) = GAME_BOARD_PLAYER_O_WIN, "col 4 marked"
+    TEST_CHECK Game_GetCell(ctx, 5, 5) = GAME_BOARD_PLAYER_O_WIN, "col 5 marked"
+    TEST_CHECK Game_GetCell(ctx, 6, 5) = GAME_BOARD_PLAYER_O_WIN, "col 6 marked"
 
     ' Repeated calls after marking must still report O and must not double-offset cells.
     TEST_CHECK Game_GetWinner(ctx, _FALSE) = GAME_BOARD_PLAYER_O, "repeat unmarked query still returns O"
     TEST_CHECK Game_GetWinner(ctx, _TRUE) = GAME_BOARD_PLAYER_O, "repeat marked query still returns O"
-    TEST_CHECK Test_GetCell(ctx, 3, 5) = GAME_BOARD_PLAYER_O_WIN, "cell not double-offset"
+    TEST_CHECK Game_GetCell(ctx, 3, 5) = GAME_BOARD_PLAYER_O_WIN, "cell not double-offset"
 
     TEST_CASE_END
 END SUB
@@ -334,10 +330,10 @@ SUB Test_WinVertical ()
     Test_SetCell ctx, 0, 5, GAME_BOARD_PLAYER_X
 
     TEST_CHECK Game_GetWinner(ctx, _TRUE) = GAME_BOARD_PLAYER_X, "detects left-edge vertical X win"
-    TEST_CHECK Test_GetCell(ctx, 0, 2) = GAME_BOARD_PLAYER_X_WIN, "row 2 marked"
-    TEST_CHECK Test_GetCell(ctx, 0, 3) = GAME_BOARD_PLAYER_X_WIN, "row 3 marked"
-    TEST_CHECK Test_GetCell(ctx, 0, 4) = GAME_BOARD_PLAYER_X_WIN, "row 4 marked"
-    TEST_CHECK Test_GetCell(ctx, 0, 5) = GAME_BOARD_PLAYER_X_WIN, "row 5 marked"
+    TEST_CHECK Game_GetCell(ctx, 0, 2) = GAME_BOARD_PLAYER_X_WIN, "row 2 marked"
+    TEST_CHECK Game_GetCell(ctx, 0, 3) = GAME_BOARD_PLAYER_X_WIN, "row 3 marked"
+    TEST_CHECK Game_GetCell(ctx, 0, 4) = GAME_BOARD_PLAYER_X_WIN, "row 4 marked"
+    TEST_CHECK Game_GetCell(ctx, 0, 5) = GAME_BOARD_PLAYER_X_WIN, "row 5 marked"
     TEST_CHECK Game_GetWinner(ctx, _FALSE) = GAME_BOARD_PLAYER_X, "repeat query still returns X"
 
     TEST_CASE_END
@@ -357,10 +353,10 @@ SUB Test_WinDiagonalSlash ()
     Test_SetCell ctx, 6, 5, GAME_BOARD_PLAYER_O
 
     TEST_CHECK Game_GetWinner(ctx, _TRUE) = GAME_BOARD_PLAYER_O, "detects / diagonal O win"
-    TEST_CHECK Test_GetCell(ctx, 3, 2) = GAME_BOARD_PLAYER_O_WIN, "(3,2) marked"
-    TEST_CHECK Test_GetCell(ctx, 4, 3) = GAME_BOARD_PLAYER_O_WIN, "(4,3) marked"
-    TEST_CHECK Test_GetCell(ctx, 5, 4) = GAME_BOARD_PLAYER_O_WIN, "(5,4) marked"
-    TEST_CHECK Test_GetCell(ctx, 6, 5) = GAME_BOARD_PLAYER_O_WIN, "(6,5) marked"
+    TEST_CHECK Game_GetCell(ctx, 3, 2) = GAME_BOARD_PLAYER_O_WIN, "(3,2) marked"
+    TEST_CHECK Game_GetCell(ctx, 4, 3) = GAME_BOARD_PLAYER_O_WIN, "(4,3) marked"
+    TEST_CHECK Game_GetCell(ctx, 5, 4) = GAME_BOARD_PLAYER_O_WIN, "(5,4) marked"
+    TEST_CHECK Game_GetCell(ctx, 6, 5) = GAME_BOARD_PLAYER_O_WIN, "(6,5) marked"
 
     TEST_CASE_END
 END SUB
@@ -379,10 +375,10 @@ SUB Test_WinDiagonalBackslash ()
     Test_SetCell ctx, 3, 3, GAME_BOARD_PLAYER_X
 
     TEST_CHECK Game_GetWinner(ctx, _TRUE) = GAME_BOARD_PLAYER_X, "detects \ diagonal X win"
-    TEST_CHECK Test_GetCell(ctx, 6, 0) = GAME_BOARD_PLAYER_X_WIN, "(6,0) marked"
-    TEST_CHECK Test_GetCell(ctx, 5, 1) = GAME_BOARD_PLAYER_X_WIN, "(5,1) marked"
-    TEST_CHECK Test_GetCell(ctx, 4, 2) = GAME_BOARD_PLAYER_X_WIN, "(4,2) marked"
-    TEST_CHECK Test_GetCell(ctx, 3, 3) = GAME_BOARD_PLAYER_X_WIN, "(3,3) marked"
+    TEST_CHECK Game_GetCell(ctx, 6, 0) = GAME_BOARD_PLAYER_X_WIN, "(6,0) marked"
+    TEST_CHECK Game_GetCell(ctx, 5, 1) = GAME_BOARD_PLAYER_X_WIN, "(5,1) marked"
+    TEST_CHECK Game_GetCell(ctx, 4, 2) = GAME_BOARD_PLAYER_X_WIN, "(4,2) marked"
+    TEST_CHECK Game_GetCell(ctx, 3, 3) = GAME_BOARD_PLAYER_X_WIN, "(3,3) marked"
 
     TEST_CASE_END
 END SUB
@@ -646,13 +642,13 @@ SUB Test_SolverDepthOneAndStateIntegrity ()
 
     Game_Initialize ctx, 7, 6, 1
     DIM historyBefore AS STRING
-    historyBefore = ctx.moveHistory
+    historyBefore = Game_GetMoveHistory(ctx)
     DIM bestMove AS _UNSIGNED _BYTE
     bestMove = Game_GetBestMove(ctx, GAME_BOARD_PLAYER_O)
     TEST_CHECK Game_IsValidMove(ctx, bestMove), "depth 1 returns valid move"
     TEST_CHECK Game_GetPlayer(ctx) = GAME_BOARD_PLAYER_O, "player unchanged after solver"
     TEST_CHECK Game_GetMoves(ctx) = 0, "moves unchanged after solver"
-    TEST_CHECK ctx.moveHistory = historyBefore, "history unchanged after solver"
+    TEST_CHECK Game_GetMoveHistory(ctx) = historyBefore, "history unchanged after solver"
     TEST_CHECK Test_CountOccupiedCells(ctx) = 0, "board empty after solver"
 
     Game_Initialize ctx, 7, 6, 6
@@ -689,7 +685,7 @@ SUB Test_SolverSelfPlayAndFullUndo ()
 
     TEST_CHECK Game_GetMoves(ctx) = 0, "all moves undone"
     TEST_CHECK Game_GetPlayer(ctx) = GAME_BOARD_PLAYER_O, "starting player restored"
-    TEST_CHECK LEN(ctx.moveHistory) = 0, "move history empty"
+    TEST_CHECK LEN(Game_GetMoveHistory(ctx)) = 0, "move history empty"
     TEST_CHECK Test_CountOccupiedCells(ctx) = 0, "board completely cleared"
 
     TEST_CASE_END

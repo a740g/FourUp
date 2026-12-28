@@ -73,6 +73,28 @@ DECLARE SUB Game_SetSolverMaxDepth (ctx AS Game, depth AS _UNSIGNED _BYTE)
 ''' @note Raises _ERR_ILLEGAL_FUNCTION_CALL if boardWidth exceeds 127.
 DECLARE SUB Game_Initialize (ctx AS Game, boardWidth AS _UNSIGNED _BYTE, boardHeight AS _UNSIGNED _BYTE, depth AS _UNSIGNED _BYTE)
 
+''' @brief Gets the number of columns on the game board.
+''' @param ctx Game context instance.
+''' @return Board width in columns.
+DECLARE FUNCTION Game_GetBoardWidth (ctx AS Game) AS _UNSIGNED _BYTE
+
+''' @brief Gets the number of rows on the game board.
+''' @param ctx Game context instance.
+''' @return Board height in rows.
+DECLARE FUNCTION Game_GetBoardHeight (ctx AS Game) AS _UNSIGNED _BYTE
+
+''' @brief Gets the cell value at the specified column and row.
+''' @param ctx Game context instance.
+''' @param columnIndex Zero-based column index.
+''' @param rowIndex Zero-based row index (0 is the bottom row).
+''' @return GAME_BOARD_PLAYER_NONE, _O, _X, _O_WIN, or _X_WIN; returns GAME_BOARD_PLAYER_NONE if out of range.
+DECLARE FUNCTION Game_GetCell (ctx AS Game, columnIndex AS _UNSIGNED _BYTE, rowIndex AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
+
+''' @brief Gets the encoded move history string for the current game.
+''' @param ctx Game context instance.
+''' @return Raw move history bytes (one byte per played move).
+DECLARE FUNCTION Game_GetMoveHistory (ctx AS Game) AS STRING
+
 ''' @brief Gets the total number of moves played in the current game.
 ''' @param ctx Game context instance.
 ''' @return The number of moves played so far.

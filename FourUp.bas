@@ -202,10 +202,9 @@ SUB DrawGameBoard
     CONST CHECKER_CLEAR_COLOR = Blue
 
     SHARED Game_State AS Game
-    DIM boardHeight AS LONG: boardHeight = Game_State.boardMaxY + 1
 
     BeginDraw P0PB_0
-    SELECT CASE Game_State.board(0 * boardHeight + 0)
+    SELECT CASE Game_GetCell(Game_State, 0, 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -232,7 +231,7 @@ SUB DrawGameBoard
     EndDraw P0PB_0
 
     BeginDraw P0PB_1
-    SELECT CASE Game_State.board(1 * boardHeight + 0)
+    SELECT CASE Game_GetCell(Game_State, 1, 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -259,7 +258,7 @@ SUB DrawGameBoard
     EndDraw P0PB_1
 
     BeginDraw P0PB_2
-    SELECT CASE Game_State.board(2 * boardHeight + 0)
+    SELECT CASE Game_GetCell(Game_State, 2, 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -286,7 +285,7 @@ SUB DrawGameBoard
     EndDraw P0PB_2
 
     BeginDraw P0PB_3
-    SELECT CASE Game_State.board(3 * boardHeight + 0)
+    SELECT CASE Game_GetCell(Game_State, 3, 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -313,7 +312,7 @@ SUB DrawGameBoard
     EndDraw P0PB_3
 
     BeginDraw P0PB_4
-    SELECT CASE Game_State.board(4 * boardHeight + 0)
+    SELECT CASE Game_GetCell(Game_State, 4, 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -340,7 +339,7 @@ SUB DrawGameBoard
     EndDraw P0PB_4
 
     BeginDraw P0PB_5
-    SELECT CASE Game_State.board(5 * boardHeight + 0)
+    SELECT CASE Game_GetCell(Game_State, 5, 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -367,7 +366,7 @@ SUB DrawGameBoard
     EndDraw P0PB_5
 
     BeginDraw P0PB_6
-    SELECT CASE Game_State.board(6 * boardHeight + 0)
+    SELECT CASE Game_GetCell(Game_State, 6, 0)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -394,7 +393,7 @@ SUB DrawGameBoard
     EndDraw P0PB_6
 
     BeginDraw P1PB_0
-    SELECT CASE Game_State.board(0 * boardHeight + 1)
+    SELECT CASE Game_GetCell(Game_State, 0, 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -421,7 +420,7 @@ SUB DrawGameBoard
     EndDraw P1PB_0
 
     BeginDraw P1PB_1
-    SELECT CASE Game_State.board(1 * boardHeight + 1)
+    SELECT CASE Game_GetCell(Game_State, 1, 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -448,7 +447,7 @@ SUB DrawGameBoard
     EndDraw P1PB_1
 
     BeginDraw P1PB_2
-    SELECT CASE Game_State.board(2 * boardHeight + 1)
+    SELECT CASE Game_GetCell(Game_State, 2, 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -475,7 +474,7 @@ SUB DrawGameBoard
     EndDraw P1PB_2
 
     BeginDraw P1PB_3
-    SELECT CASE Game_State.board(3 * boardHeight + 1)
+    SELECT CASE Game_GetCell(Game_State, 3, 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -502,7 +501,7 @@ SUB DrawGameBoard
     EndDraw P1PB_3
 
     BeginDraw P1PB_4
-    SELECT CASE Game_State.board(4 * boardHeight + 1)
+    SELECT CASE Game_GetCell(Game_State, 4, 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -529,7 +528,7 @@ SUB DrawGameBoard
     EndDraw P1PB_4
 
     BeginDraw P1PB_5
-    SELECT CASE Game_State.board(5 * boardHeight + 1)
+    SELECT CASE Game_GetCell(Game_State, 5, 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -556,7 +555,7 @@ SUB DrawGameBoard
     EndDraw P1PB_5
 
     BeginDraw P1PB_6
-    SELECT CASE Game_State.board(6 * boardHeight + 1)
+    SELECT CASE Game_GetCell(Game_State, 6, 1)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -583,7 +582,7 @@ SUB DrawGameBoard
     EndDraw P1PB_6
 
     BeginDraw P2PB_0
-    SELECT CASE Game_State.board(0 * boardHeight + 2)
+    SELECT CASE Game_GetCell(Game_State, 0, 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -610,7 +609,7 @@ SUB DrawGameBoard
     EndDraw P2PB_0
 
     BeginDraw P2PB_1
-    SELECT CASE Game_State.board(1 * boardHeight + 2)
+    SELECT CASE Game_GetCell(Game_State, 1, 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -637,7 +636,7 @@ SUB DrawGameBoard
     EndDraw P2PB_1
 
     BeginDraw P2PB_2
-    SELECT CASE Game_State.board(2 * boardHeight + 2)
+    SELECT CASE Game_GetCell(Game_State, 2, 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -664,7 +663,7 @@ SUB DrawGameBoard
     EndDraw P2PB_2
 
     BeginDraw P2PB_3
-    SELECT CASE Game_State.board(3 * boardHeight + 2)
+    SELECT CASE Game_GetCell(Game_State, 3, 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -691,7 +690,7 @@ SUB DrawGameBoard
     EndDraw P2PB_3
 
     BeginDraw P2PB_4
-    SELECT CASE Game_State.board(4 * boardHeight + 2)
+    SELECT CASE Game_GetCell(Game_State, 4, 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -718,7 +717,7 @@ SUB DrawGameBoard
     EndDraw P2PB_4
 
     BeginDraw P2PB_5
-    SELECT CASE Game_State.board(5 * boardHeight + 2)
+    SELECT CASE Game_GetCell(Game_State, 5, 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -745,7 +744,7 @@ SUB DrawGameBoard
     EndDraw P2PB_5
 
     BeginDraw P2PB_6
-    SELECT CASE Game_State.board(6 * boardHeight + 2)
+    SELECT CASE Game_GetCell(Game_State, 6, 2)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -772,7 +771,7 @@ SUB DrawGameBoard
     EndDraw P2PB_6
 
     BeginDraw P3PB_0
-    SELECT CASE Game_State.board(0 * boardHeight + 3)
+    SELECT CASE Game_GetCell(Game_State, 0, 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -799,7 +798,7 @@ SUB DrawGameBoard
     EndDraw P3PB_0
 
     BeginDraw P3PB_1
-    SELECT CASE Game_State.board(1 * boardHeight + 3)
+    SELECT CASE Game_GetCell(Game_State, 1, 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -826,7 +825,7 @@ SUB DrawGameBoard
     EndDraw P3PB_1
 
     BeginDraw P3PB_2
-    SELECT CASE Game_State.board(2 * boardHeight + 3)
+    SELECT CASE Game_GetCell(Game_State, 2, 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -853,7 +852,7 @@ SUB DrawGameBoard
     EndDraw P3PB_2
 
     BeginDraw P3PB_3
-    SELECT CASE Game_State.board(3 * boardHeight + 3)
+    SELECT CASE Game_GetCell(Game_State, 3, 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -880,7 +879,7 @@ SUB DrawGameBoard
     EndDraw P3PB_3
 
     BeginDraw P3PB_4
-    SELECT CASE Game_State.board(4 * boardHeight + 3)
+    SELECT CASE Game_GetCell(Game_State, 4, 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -907,7 +906,7 @@ SUB DrawGameBoard
     EndDraw P3PB_4
 
     BeginDraw P3PB_5
-    SELECT CASE Game_State.board(5 * boardHeight + 3)
+    SELECT CASE Game_GetCell(Game_State, 5, 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -934,7 +933,7 @@ SUB DrawGameBoard
     EndDraw P3PB_5
 
     BeginDraw P3PB_6
-    SELECT CASE Game_State.board(6 * boardHeight + 3)
+    SELECT CASE Game_GetCell(Game_State, 6, 3)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -961,7 +960,7 @@ SUB DrawGameBoard
     EndDraw P3PB_6
 
     BeginDraw P4PB_0
-    SELECT CASE Game_State.board(0 * boardHeight + 4)
+    SELECT CASE Game_GetCell(Game_State, 0, 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -988,7 +987,7 @@ SUB DrawGameBoard
     EndDraw P4PB_0
 
     BeginDraw P4PB_1
-    SELECT CASE Game_State.board(1 * boardHeight + 4)
+    SELECT CASE Game_GetCell(Game_State, 1, 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1015,7 +1014,7 @@ SUB DrawGameBoard
     EndDraw P4PB_1
 
     BeginDraw P4PB_2
-    SELECT CASE Game_State.board(2 * boardHeight + 4)
+    SELECT CASE Game_GetCell(Game_State, 2, 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1042,7 +1041,7 @@ SUB DrawGameBoard
     EndDraw P4PB_2
 
     BeginDraw P4PB_3
-    SELECT CASE Game_State.board(3 * boardHeight + 4)
+    SELECT CASE Game_GetCell(Game_State, 3, 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1069,7 +1068,7 @@ SUB DrawGameBoard
     EndDraw P4PB_3
 
     BeginDraw P4PB_4
-    SELECT CASE Game_State.board(4 * boardHeight + 4)
+    SELECT CASE Game_GetCell(Game_State, 4, 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1096,7 +1095,7 @@ SUB DrawGameBoard
     EndDraw P4PB_4
 
     BeginDraw P4PB_5
-    SELECT CASE Game_State.board(5 * boardHeight + 4)
+    SELECT CASE Game_GetCell(Game_State, 5, 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1123,7 +1122,7 @@ SUB DrawGameBoard
     EndDraw P4PB_5
 
     BeginDraw P4PB_6
-    SELECT CASE Game_State.board(6 * boardHeight + 4)
+    SELECT CASE Game_GetCell(Game_State, 6, 4)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1150,7 +1149,7 @@ SUB DrawGameBoard
     EndDraw P4PB_6
 
     BeginDraw P5PB_0
-    SELECT CASE Game_State.board(0 * boardHeight + 5)
+    SELECT CASE Game_GetCell(Game_State, 0, 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1177,7 +1176,7 @@ SUB DrawGameBoard
     EndDraw P5PB_0
 
     BeginDraw P5PB_1
-    SELECT CASE Game_State.board(1 * boardHeight + 5)
+    SELECT CASE Game_GetCell(Game_State, 1, 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1204,7 +1203,7 @@ SUB DrawGameBoard
     EndDraw P5PB_1
 
     BeginDraw P5PB_2
-    SELECT CASE Game_State.board(2 * boardHeight + 5)
+    SELECT CASE Game_GetCell(Game_State, 2, 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1231,7 +1230,7 @@ SUB DrawGameBoard
     EndDraw P5PB_2
 
     BeginDraw P5PB_3
-    SELECT CASE Game_State.board(3 * boardHeight + 5)
+    SELECT CASE Game_GetCell(Game_State, 3, 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1258,7 +1257,7 @@ SUB DrawGameBoard
     EndDraw P5PB_3
 
     BeginDraw P5PB_4
-    SELECT CASE Game_State.board(4 * boardHeight + 5)
+    SELECT CASE Game_GetCell(Game_State, 4, 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1285,7 +1284,7 @@ SUB DrawGameBoard
     EndDraw P5PB_4
 
     BeginDraw P5PB_5
-    SELECT CASE Game_State.board(5 * boardHeight + 5)
+    SELECT CASE Game_GetCell(Game_State, 5, 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
@@ -1312,7 +1311,7 @@ SUB DrawGameBoard
     EndDraw P5PB_5
 
     BeginDraw P5PB_6
-    SELECT CASE Game_State.board(6 * boardHeight + 5)
+    SELECT CASE Game_GetCell(Game_State, 6, 5)
         CASE GAME_BOARD_PLAYER_O_WIN
             DrawFilledCircle CHECKER_POS_X, CHECKER_POS_Y, CHECKER_RADIUS, CHECKER_O_COLOR
             CIRCLE (CHECKER_POS_X, CHECKER_POS_Y), CHECKER_WIN_RADIUS, CHECKER_O_WIN_COLOR
