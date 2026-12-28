@@ -7,8 +7,8 @@ $LET TEST_STRICT = TRUE
 $LET TEST_CONSOLE_ONLY = TRUE
 
 '$INCLUDE:'Catch.bi'
-'$INCLUDE:'../FourUpEngine.bi'
-'$INCLUDE:'../FourUpEngine.bm'
+'$INCLUDE:'../source/FourUpEngine.bi'
+'$INCLUDE:'../source/FourUpEngine.bm'
 
 TEST_BEGIN_ALL
 

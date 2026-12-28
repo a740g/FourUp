@@ -18,9 +18,9 @@ endif
 QB64FLAGS ?= -x -w -e -m -f:OptimizeCppProgram=true
 TEST_QB64FLAGS ?= -x -w -e -m
 TARGET := FourUp$(EXE)
-SOURCE := FourUp.bas
-INCLUDES := FourUpEngine.bi FourUpEngine.bm FourUp.frm $(wildcard InForm/*.bi InForm/*.bm InForm/*.ui InForm/extensions/*.bi InForm/themes/*.uitheme)
-ICON := FourUp.ico
+SOURCE := source/FourUp.bas
+INCLUDES := source/FourUpEngine.bi source/FourUpEngine.bm source/FourUp.frm $(wildcard source/InForm/*.bi source/InForm/*.bm source/InForm/*.ui source/InForm/extensions/*.bi source/InForm/themes/*.uitheme)
+ICON := source/FourUp.ico
 TEST_TARGET := test_main$(EXE)
 TEST_SOURCE := tests/test_main.bas
 TEST_INCLUDES := $(wildcard tests/*.bi tests/*.bm)
@@ -44,6 +44,8 @@ clean:
 ifeq ($(OS),Windows_NT)
 	@if exist "$(TARGET)" del /q "$(TARGET)"
 	@if exist "$(TEST_TARGET)" del /q "$(TEST_TARGET)"
+	@if exist "source\$(TARGET)" del /q "source\$(TARGET)"
+	@if exist "tests\$(TEST_TARGET)" del /q "tests\$(TEST_TARGET)"
 else
-	rm -f "$(TARGET)" "$(TEST_TARGET)"
+	rm -f "$(TARGET)" "$(TEST_TARGET)" "source/$(TARGET)" "tests/$(TEST_TARGET)"
 endif

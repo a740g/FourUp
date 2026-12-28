@@ -49,15 +49,15 @@ jobs:
         run: |
           version=${RELEASE_TAG#v}
           win_version=${version//./,},0
-          source_text=$(tr -d '\r' < FourUp.bas)
+          source_text=$(tr -d '\r' < source/FourUp.bas)
           for key in FILEVERSION PRODUCTVERSION; do
             if ! grep -Fxq "\$VERSIONINFO:$key#=$win_version" <<< "$source_text"; then
-              echo "::error::$RELEASE_TAG does not match $key in FourUp.bas"
+              echo "::error::$RELEASE_TAG does not match $key in source/FourUp.bas"
               exit 1
             fi
           done
           if ! grep -Fxq "CONST APP_VERSION = \"$version\"" <<< "$source_text"; then
-            echo "::error::$RELEASE_TAG does not match APP_VERSION in FourUp.bas"
+            echo "::error::$RELEASE_TAG does not match APP_VERSION in source/FourUp.bas"
             exit 1
           fi
 
@@ -124,8 +124,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p staging/FourUp
-          cp -r docs InForm tests staging/FourUp/
-          cp FourUp.bas FourUp.frm FourUp.ico FourUpEngine.bi FourUpEngine.bm FourUp${{ matrix.exe_ext }} Makefile LICENSE.md README.md screenshot.png staging/FourUp/
+          cp -r docs source tests staging/FourUp/
+          cp FourUp${{ matrix.exe_ext }} Makefile LICENSE.md README.md screenshot.png staging/FourUp/
           if [[ "$RUNNER_OS" == Windows ]]; then
             cd staging
             7z a -tzip "../${{ matrix.archive_name }}" FourUp

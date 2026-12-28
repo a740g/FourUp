@@ -40,7 +40,7 @@ The source code has hopped several developer tools and operating systems—from 
 
 ## BUILD & RUN
 
-- **IDE:** Open `FourUp.bas` in the QB64-PE IDE and press `F5` to compile and run.
+- **IDE:** Open `source/FourUp.bas` in the QB64-PE IDE and press `F5` to compile and run.
 - **Makefile:** Run `make` to build `FourUp` / `FourUp.exe`, `make run` to build and launch it, and `make test` to build and run the engine test suite (`tests/test_main.bas`). On Windows, use `mingw32-make` if `make` is not installed. Set `QB64PE_PATH` if QB64-PE is not located in `../QB64pe`, `../qb64pe`, or on your `PATH`.
 
 ## NOTES

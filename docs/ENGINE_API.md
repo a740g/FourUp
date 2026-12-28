@@ -1,6 +1,6 @@
 # FourUpEngine API Reference
 
-`FourUpEngine` ([FourUpEngine.bi](../FourUpEngine.bi) / [FourUpEngine.bm](../FourUpEngine.bm)) is a self-contained, multi-instance Connect 4 game engine and Negamax AI solver for QB64-PE 4.8.1+.
+`FourUpEngine` ([FourUpEngine.bi](../source/FourUpEngine.bi) / [FourUpEngine.bm](../source/FourUpEngine.bm)) is a self-contained, multi-instance Connect 4 game engine and Negamax AI solver for QB64-PE 4.8.1+.
 
 ## Design Overview
 
