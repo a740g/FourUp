@@ -152,7 +152,7 @@ SUB __UI_LoadForm
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuFirstMove", 106, 20, 0, 64, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
-    SetCaption __UI_NewID, "&First Move-"
+    SetCaption __UI_NewID, "&First Move"
     Control(__UI_NewID).HasBorder = False
 
     __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "FirstMovePlayer", 120, 20, 0, 4, __UI_GetID("GameMenuFirstMove"))
@@ -168,18 +168,42 @@ SUB __UI_LoadForm
     Control(__UI_NewID).HasBorder = False
     Control(__UI_NewID).BulletStyle = __UI_Bullet%%
 
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuUndo", 78, 20, 0, 91, __UI_GetID("GameMenu"))
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuTheme", 106, 20, 0, 84, __UI_GetID("GameMenu"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Theme-"
+    Control(__UI_NewID).HasBorder = False
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "ThemeLight", 120, 20, 0, 4, __UI_GetID("GameMenuTheme"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Light"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+    Control(__UI_NewID).Value = True
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "ThemeDark", 120, 20, 0, 24, __UI_GetID("GameMenuTheme"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&Dark"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "ThemeXP", 120, 20, 0, 44, __UI_GetID("GameMenuTheme"))
+    __UI_RegisterResult = 0
+    SetCaption __UI_NewID, "&XP"
+    Control(__UI_NewID).HasBorder = False
+    Control(__UI_NewID).BulletStyle = __UI_Bullet%%
+
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuUndo", 78, 20, 0, 111, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
     SetCaption __UI_NewID, "&Undo"
     Control(__UI_NewID).HasBorder = False
     __UI_RegisterResult = RegisterKeyCombo("Ctrl+Z", __UI_NewID)
 
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuResetScores", 106, 20, 0, 111, __UI_GetID("GameMenu"))
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuResetScores", 106, 20, 0, 131, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
     SetCaption __UI_NewID, "&Reset Scores-"
     Control(__UI_NewID).HasBorder = False
 
-    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuExit", 63, 20, 0, 138, __UI_GetID("GameMenu"))
+    __UI_NewID = __UI_NewControl(__UI_Type_MenuItem, "GameMenuExit", 63, 20, 0, 158, __UI_GetID("GameMenu"))
     __UI_RegisterResult = 0
     SetCaption __UI_NewID, "E&xit"
     Control(__UI_NewID).HasBorder = False
@@ -341,6 +365,10 @@ SUB __UI_AssignIDs
     GameMenuFirstMove = __UI_GetID("GameMenuFirstMove")
     FirstMovePlayer = __UI_GetID("FirstMovePlayer")
     FirstMoveComputer = __UI_GetID("FirstMoveComputer")
+    GameMenuTheme = __UI_GetID("GameMenuTheme")
+    ThemeLight = __UI_GetID("ThemeLight")
+    ThemeDark = __UI_GetID("ThemeDark")
+    ThemeXP = __UI_GetID("ThemeXP")
     GameMenuUndo = __UI_GetID("GameMenuUndo")
     GameMenuResetScores = __UI_GetID("GameMenuResetScores")
     GameMenuExit = __UI_GetID("GameMenuExit")

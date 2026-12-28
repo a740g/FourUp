@@ -28,6 +28,7 @@ CONST BOARD_MAX_WIDTH& = 16&
 CONST BOARD_MIN_HEIGHT& = 4&
 CONST BOARD_MAX_HEIGHT& = 12&
 CONST SETTINGS_SECTION = "Settings"
+CONST SETTINGS_DEFAULT_THEME = "light"
 CONST SETTINGS_MAX_DEPTH& = 64&
 CONST UI_MARGIN& = 10&
 CONST UI_TOP_MENU_H& = 23&
@@ -67,6 +68,10 @@ DIM SHARED BoardSizeCustom AS LONG
 DIM SHARED GameMenuFirstMove AS LONG
 DIM SHARED FirstMovePlayer AS LONG
 DIM SHARED FirstMoveComputer AS LONG
+DIM SHARED GameMenuTheme AS LONG
+DIM SHARED ThemeLight AS LONG
+DIM SHARED ThemeDark AS LONG
+DIM SHARED ThemeXP AS LONG
 DIM SHARED GameMenuUndo AS LONG
 DIM SHARED GameMenuResetScores AS LONG
 DIM SHARED GameMenuExit AS LONG
@@ -100,6 +105,7 @@ DIM SHARED AS LONG PrevHoverColumn, PrevHintColumn, PrevMoveCount, PrevCanvasW, 
 DIM SHARED AS _BYTE AnimActive
 DIM SHARED AS LONG AnimCol, AnimRow, AnimPixelY
 DIM SHARED AnimPlayer AS _UNSIGNED _BYTE
+DIM SHARED ThemeName AS STRING
 
 ': External modules: ---------------------------------------------------------------
 '$INCLUDE:'./InForm/InFormCommon.bi'
@@ -361,6 +367,24 @@ FUNCTION ReadValidatedSetting (filePath AS STRING, keyName AS STRING, minVal AS 
     ReadValidatedSetting = parsed
 END FUNCTION
 
+' Reads and validates the theme setting from FourUp.ini, falling back to light.
+FUNCTION ReadValidatedTheme$ (filePath AS STRING)
+    DIM rawVal AS STRING
+
+    rawVal = LCASE$(_TRIM$(Ini_ReadSetting$(filePath, SETTINGS_SECTION, "Theme")))
+    IF Ini_GetCode& <> INI_INFO_SUCCESS THEN
+        ReadValidatedTheme$ = SETTINGS_DEFAULT_THEME
+        EXIT FUNCTION
+    END IF
+
+    SELECT CASE rawVal
+        CASE "light", "dark", "xp"
+            ReadValidatedTheme$ = rawVal
+        CASE ELSE
+            ReadValidatedTheme$ = SETTINGS_DEFAULT_THEME
+    END SELECT
+END FUNCTION
+
 ' Loads and validates persisted game settings from FourUp.ini.
 SUB LoadSettings (initWidth AS LONG, initHeight AS LONG, initDepth AS LONG)
     DIM iniPath AS STRING
@@ -372,6 +396,7 @@ SUB LoadSettings (initWidth AS LONG, initHeight AS LONG, initDepth AS LONG)
     TwoPlayerMode = (ReadValidatedSetting(iniPath, "TwoPlayer", 0, 1, 0) = 1)
     ComputerGoesFirst = (ReadValidatedSetting(iniPath, "ComputerFirst", 0, 1, 0) = 1)
     ShowSearchStats = (ReadValidatedSetting(iniPath, "ShowSearchStats", 0, 1, 0) = 1)
+    ThemeName = ReadValidatedTheme$(iniPath)
     ' Use Ini_Release instead of Ini_Close: Ini_Close unconditionally commits __ini.newFile,
     ' which is empty after reads and would truncate an existing FourUp.ini to zero bytes.
     Ini_Release iniPath
@@ -390,6 +415,7 @@ SUB SaveSettings ()
     Ini_WriteSetting iniPath, SETTINGS_SECTION, "TwoPlayer", _IIF(TwoPlayerMode, "1", "0")
     Ini_WriteSetting iniPath, SETTINGS_SECTION, "ComputerFirst", _IIF(ComputerGoesFirst, "1", "0")
     Ini_WriteSetting iniPath, SETTINGS_SECTION, "ShowSearchStats", _IIF(ShowSearchStats, "1", "0")
+    Ini_WriteSetting iniPath, SETTINGS_SECTION, "Theme", ThemeName
     ' Use Ini_Release instead of Ini_Close to avoid truncating FourUp.ini if all values matched.
     Ini_Release iniPath
 END SUB
@@ -690,6 +716,27 @@ SUB UpdateFirstMoveMenu
     Control(FirstMoveComputer).Value = ComputerGoesFirst
 END SUB
 
+' Updates the bulleted checkmark in the Game -> Theme submenu.
+SUB UpdateThemeMenu
+    Control(ThemeLight).Value = (ThemeName = "light")
+    Control(ThemeDark).Value = (ThemeName = "dark")
+    Control(ThemeXP).Value = (ThemeName = "xp")
+END SUB
+
+' Switches the UI theme immediately and persists the selection.
+SUB OnThemeChange (newTheme AS STRING)
+    IF GameBusy THEN
+        UpdateThemeMenu
+        EXIT SUB
+    END IF
+    IF ThemeName = newTheme THEN EXIT SUB
+
+    ThemeName = newTheme
+    SetTheme ThemeName
+    UpdateThemeMenu
+    SaveSettings
+END SUB
+
 ' Returns _TRUE if the current turn belongs to a human player.
 FUNCTION IsHumanTurn () AS _BYTE
     SHARED Game_State AS Game
@@ -720,6 +767,7 @@ SUB UpdateMenuStates
     Control(GameMenuDifficulty).Disabled = GameBusy
     Control(GameMenuBoardSize).Disabled = GameBusy
     Control(GameMenuFirstMove).Disabled = GameBusy _ORELSE TwoPlayerMode
+    Control(GameMenuTheme).Disabled = GameBusy
     Control(GameMenuUndo).Disabled = GameBusy _ORELSE (NOT IsHumanTurn) _ORELSE Game_GetMoveCount(Game_State) < minUndoMoves _ORELSE (TwoPlayerMode _ANDALSO Game_IsGameOver(Game_State))
     Control(GameMenuResetScores).Disabled = GameBusy _ORELSE (PlayerScore = 0 _ANDALSO ComputerScore = 0)
     Control(HelpMenuGiveMeAHint).Disabled = GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE (NOT IsHumanTurn)
@@ -1374,6 +1422,7 @@ SUB __UI_BeforeInit
     BoardDirty = _TRUE
 
     LoadSettings initWidth, initHeight, initDepth
+    SetTheme ThemeName
 
     IF TwoPlayerMode THEN
         HumanPlayer = GAME_PLAYER_O
@@ -1402,6 +1451,7 @@ SUB __UI_OnLoad
     UpdateBoardSizeMenu
     UpdateDifficultyMenu
     UpdateFirstMoveMenu
+    UpdateThemeMenu
     LayoutUI
     Caption(ComputerScoreLB) = "0"
     Caption(PlayerScoreLB) = "0"
@@ -1503,6 +1553,15 @@ SUB __UI_Click (id AS LONG)
 
         CASE FirstMoveComputer
             OnFirstMoveChange _TRUE
+
+        CASE ThemeLight
+            OnThemeChange "light"
+
+        CASE ThemeDark
+            OnThemeChange "dark"
+
+        CASE ThemeXP
+            OnThemeChange "xp"
 
         CASE GameMenuUndo
             IF TwoPlayerMode THEN
