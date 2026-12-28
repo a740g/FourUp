@@ -90,7 +90,7 @@ DIM SHARED ComputerLastMoveLB AS LONG
 DIM SHARED ComputerTimeLB AS LONG
 
 ': Global variables: ---------------------------------------------------------------
-DIM SHARED AS SINGLE PlayerTime, ComputerTime
+DIM SHARED AS _UNSIGNED _INTEGER64 PlayerTimeMs, ComputerTimeMs, LastClockTick
 DIM SHARED AS LONG PlayerScore, ComputerScore
 DIM SHARED AS LONG HoverColumn, HintColumn
 DIM SHARED AS _UNSIGNED _BYTE HumanPlayer, ComputerPlayer
@@ -164,17 +164,42 @@ SUB DrawBeveledDisc (cx AS LONG, cy AS LONG, r AS LONG, bodyColor AS _UNSIGNED L
     END IF
 END SUB
 
-' Formats elapsed seconds cleanly as HH:MM:SS without floating-point MOD rounding bugs.
-FUNCTION FormatClock$ (elapsed AS SINGLE)
-    DIM AS LONG hours, mins, secs, totalSec
+' Formats elapsed milliseconds cleanly as HH:MM:SS.
+FUNCTION FormatClock$ (elapsedMs AS _UNSIGNED _INTEGER64)
+    DIM totalSec AS _UNSIGNED _INTEGER64
+    DIM AS LONG hours, mins, secs
 
-    totalSec = INT(elapsed)
-    IF totalSec < 0 THEN totalSec = 0
+    totalSec = elapsedMs \ TIME_TICKS_PER_SECOND
     hours = totalSec \ 3600
     mins = (totalSec \ 60) MOD 60
     secs = totalSec MOD 60
     FormatClock$ = RIGHT$("0" + _TOSTR$(hours), 2) + ":" + RIGHT$("0" + _TOSTR$(mins), 2) + ":" + RIGHT$("0" + _TOSTR$(secs), 2)
 END FUNCTION
+
+' Advances the active human clock using monotonic millisecond ticks.
+' AI thinking time is measured directly inside PerformComputerMove so blocking searches are counted accurately.
+SUB UpdateClocks
+    SHARED Game_State AS Game
+
+    DIM AS _UNSIGNED _INTEGER64 nowTick, elapsedMs
+
+    nowTick = Time_GetTicks
+    IF LastClockTick = 0 _ORELSE GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE Game_GetMoveCount(Game_State) = 0 THEN
+        LastClockTick = nowTick
+        EXIT SUB
+    END IF
+
+    IF nowTick > LastClockTick THEN
+        elapsedMs = nowTick - LastClockTick
+        IF Game_GetPlayer(Game_State) = ComputerPlayer THEN
+            IF TwoPlayerMode THEN ComputerTimeMs = ComputerTimeMs + elapsedMs
+        ELSE
+            PlayerTimeMs = PlayerTimeMs + elapsedMs
+        END IF
+    END IF
+
+    LastClockTick = nowTick
+END SUB
 
 ' Formats large node counts compactly for the narrow log pane (e.g., 16.4k, 1.2M).
 FUNCTION FormatNodeCount$ (nodes AS _UNSIGNED _INTEGER64)
@@ -915,8 +940,8 @@ SUB UpdateUI
     UpdateMenuStates
     UpdateStatusCaptions
 
-    Caption(PlayerTimeLB) = FormatClock$(PlayerTime)
-    Caption(ComputerTimeLB) = FormatClock$(ComputerTime)
+    Caption(PlayerTimeLB) = FormatClock$(PlayerTimeMs)
+    Caption(ComputerTimeLB) = FormatClock$(ComputerTimeMs)
 
     engineLog = Game_GetEngineLog(Game_State)
     IF LEN(engineLog) > 0 _ANDALSO ShowSearchStats THEN AddItem LogListBox, engineLog
@@ -929,6 +954,7 @@ SUB OnExit
     IF NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) > 0 THEN
         IF MessageBox("A game is in progress.\nAre you sure you want to quit now?", Caption(FourUp), MsgBox_YesNo OR MsgBox_Question) = MsgBox_No THEN
             IF __UI_UnloadSignal THEN __UI_UnloadSignal = False
+            LastClockTick = Time_GetTicks
             EXIT SUB
         END IF
     END IF
@@ -943,6 +969,7 @@ SUB PerformComputerMove
     DIM AS LONG aiMove, targetRow
     DIM AS _BYTE marked, playAgain
     DIM winner AS _UNSIGNED _BYTE
+    DIM AS _UNSIGNED _INTEGER64 thinkStart, thinkEnd
     DIM statLine AS STRING
 
     IF Game_IsGameOver(Game_State) _ORELSE Game_GetPlayer(Game_State) <> ComputerPlayer THEN EXIT SUB
@@ -955,7 +982,14 @@ SUB PerformComputerMove
     DrawGameBoard
     __UI_DoEvents
 
+    thinkStart = Time_GetTicks
     aiMove = Game_GetBestMove(Game_State)
+    thinkEnd = Time_GetTicks
+    IF thinkEnd > thinkStart THEN
+        ComputerTimeMs = ComputerTimeMs + (thinkEnd - thinkStart)
+    END IF
+    LastClockTick = thinkEnd
+    Caption(ComputerTimeLB) = FormatClock$(ComputerTimeMs)
     IF aiMove = GAME_INVALID_MOVE _ORELSE NOT Game_PlayMove(Game_State, aiMove) THEN
         GameBusy = False
         ERROR _ERR_INTERNAL_ERROR
@@ -999,6 +1033,7 @@ SUB PerformComputerMove
 
     UpdateMenuStates
     UpdateStatusCaptions
+    LastClockTick = Time_GetTicks
 END SUB
 
 ' Resets game state cleanly without prompting, and runs AI opening if Computer goes first in 1P mode.
@@ -1022,8 +1057,9 @@ SUB StartFreshGame
     Game_Reset Game_State
     discardLog = Game_GetEngineLog(Game_State)
 
-    PlayerTime = 0!
-    ComputerTime = 0!
+    PlayerTimeMs = 0
+    ComputerTimeMs = 0
+    LastClockTick = Time_GetTicks
     HoverColumn = GAME_INVALID_MOVE
     HintColumn = GAME_INVALID_MOVE
     BoardDirty = _TRUE
@@ -1171,6 +1207,7 @@ SUB OnColumnClick (columnIndex AS LONG)
     IF GameBusy _ORELSE Game_IsGameOver(Game_State) _ORELSE (NOT IsHumanTurn) THEN EXIT SUB
     IF NOT Game_IsValidMove(Game_State, columnIndex) THEN EXIT SUB
 
+    UpdateClocks
     GameBusy = True
     HintColumn = GAME_INVALID_MOVE
     actingPlayer = Game_GetPlayer(Game_State)
@@ -1225,11 +1262,13 @@ SUB OnColumnClick (columnIndex AS LONG)
         END IF
 
         GameBusy = False
+        LastClockTick = Time_GetTicks
         IF NOT TwoPlayerMode THEN PerformComputerMove
         EXIT SUB
     END IF
 
     GameBusy = False
+    LastClockTick = Time_GetTicks
 END SUB
 
 ': Event procedures: ---------------------------------------------------------------
@@ -1276,17 +1315,8 @@ SUB __UI_OnLoad
 END SUB
 
 SUB __UI_BeforeUpdateDisplay
-    SHARED Game_State AS Game
-
+    UpdateClocks
     UpdateUI
-
-    IF NOT Game_IsGameOver(Game_State) _ANDALSO Game_GetMoveCount(Game_State) > 0 THEN
-        IF Game_GetPlayer(Game_State) = ComputerPlayer THEN
-            IF TwoPlayerMode _ORELSE GameBusy THEN ComputerTime = ComputerTime + __UI_FrameRate
-        ELSE
-            IF TwoPlayerMode _ORELSE NOT GameBusy THEN PlayerTime = PlayerTime + __UI_FrameRate
-        END IF
-    END IF
 END SUB
 
 SUB __UI_BeforeUnload
@@ -1451,6 +1481,8 @@ SUB __UI_Click (id AS LONG)
         CASE HelpMenuAboutFourUp
             MessageBox "Four Up v" + APP_VERSION + "\nClassic Connect 4 game\n\nCopyright (c) 2026 Samuel Gomes\n\nhttps://github.com/a740g/", Caption(FourUp) + " - About", MsgBox_Information
     END SELECT
+
+    LastClockTick = Time_GetTicks
 END SUB
 
 SUB __UI_MouseEnter (id AS LONG)
