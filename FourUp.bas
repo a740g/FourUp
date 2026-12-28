@@ -480,9 +480,9 @@ SUB LayoutUI
     __UI_ForceRedraw = True
 END SUB
 
-' Resizes the window proportionally for the active board dimensions while staying within desktop bounds.
-SUB AutoSizeWindowForBoard (boardW AS LONG, boardH AS LONG)
-    DIM AS LONG cellH, cellSize, cellW, formH, formW, frameH, frameW, maxCanvasH, maxCanvasW, maxFormH, maxFormW
+' Computes the ideal window size for the given board dimensions while staying within desktop bounds.
+SUB ComputeFormSizeForBoard (boardW AS LONG, boardH AS LONG, formW AS LONG, formH AS LONG)
+    DIM AS LONG cellH, cellSize, cellW, frameH, frameW, maxCanvasH, maxCanvasW, maxFormH, maxFormW
 
     maxFormW = _DESKTOPWIDTH - 120
     maxFormH = _DESKTOPHEIGHT - 140
@@ -506,7 +506,13 @@ SUB AutoSizeWindowForBoard (boardW AS LONG, boardH AS LONG)
     formH = UI_TOP_MENU_H + UI_MARGIN + frameH + UI_MARGIN
     IF formW < UI_MIN_FORM_W THEN formW = UI_MIN_FORM_W
     IF formH < UI_MIN_FORM_H THEN formH = UI_MIN_FORM_H
+END SUB
 
+' Resizes the window proportionally for the active board dimensions while staying within desktop bounds.
+SUB AutoSizeWindowForBoard (boardW AS LONG, boardH AS LONG)
+    DIM AS LONG formH, formW
+
+    ComputeFormSizeForBoard boardW, boardH, formW, formH
     Control(FourUp).Width = formW
     Control(FourUp).Height = formH
     LayoutUI
@@ -1275,7 +1281,7 @@ END SUB
 SUB __UI_BeforeInit
     SHARED Game_State AS Game
 
-    DIM AS LONG initDepth, initHeight, initWidth
+    DIM AS LONG formH, formW, initDepth, initHeight, initWidth
 
     HoverColumn = GAME_INVALID_MOVE
     HintColumn = GAME_INVALID_MOVE
@@ -1298,17 +1304,22 @@ SUB __UI_BeforeInit
     END IF
 
     Game_Initialize Game_State, initWidth, initHeight, initDepth
+
+    ' Size the form before InForm creates the initial SCREEN surface so the startup _RESIZE event matches it.
+    ComputeFormSizeForBoard initWidth, initHeight, formW, formH
+    IF __UI_FormID > 0 THEN
+        Control(__UI_FormID).Width = formW
+        Control(__UI_FormID).Height = formH
+    END IF
 END SUB
 
 SUB __UI_OnLoad
-    SHARED Game_State AS Game
-
     Control(HelpMenuShowSearchStats).Value = ShowSearchStats
     UpdateModeMenu
     UpdateBoardSizeMenu
     UpdateDifficultyMenu
     UpdateFirstMoveMenu
-    AutoSizeWindowForBoard Game_GetBoardWidth(Game_State), Game_GetBoardHeight(Game_State)
+    LayoutUI
     Caption(ComputerScoreLB) = "0"
     Caption(PlayerScoreLB) = "0"
     StartFreshGame
@@ -1523,21 +1534,6 @@ SUB __UI_MouseUp (id AS LONG)
 END SUB
 
 SUB __UI_KeyPress (id AS LONG)
-    SHARED Game_State AS Game
-
-    DIM colIdx AS LONG
-
-    IF __UI_KeyHit >= 49 _ANDALSO __UI_KeyHit <= 57 THEN
-        colIdx = __UI_KeyHit - 49
-        IF colIdx < Game_GetBoardWidth(Game_State) THEN
-            OnColumnClick colIdx
-        END IF
-    ELSEIF __UI_KeyHit = 48 THEN
-        IF Game_GetBoardWidth(Game_State) >= 10 THEN
-            OnColumnClick 9
-        END IF
-    END IF
-
     SELECT CASE id
         CASE BoardPB
     END SELECT

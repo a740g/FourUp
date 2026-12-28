@@ -30,7 +30,7 @@ The source code has hopped several developer tools and operating systems—from 
 
 | Key | Action |
 | --- | --- |
-| `1`–`9`, `0` | Drop a disc in columns 1–10 (or click a column) |
+| Click | Drop a disc in the hovered column |
 | `Ctrl+Z` | Undo last turn (1P) or last move (2P) |
 | `F1` | How To |
 | `Shift+F1` | Give Me A Hint |
