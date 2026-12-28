@@ -36,8 +36,6 @@ CONST UI_MIN_FORM_H& = 336&
 CONST UI_BOARD_CELL_DEFAULT& = 38&
 CONST UI_BOARD_CELL_MIN& = 18&
 CONST UI_BOARD_PAD& = 6&
-CONST UI_BOARD_HEADER_MIN_H& = 22&
-CONST UI_BOARD_HEADER_MAX_H& = 44&
 
 ': Controls' IDs: ------------------------------------------------------------------
 DIM SHARED FourUp AS LONG
@@ -226,27 +224,26 @@ END SUB
 
 ' Computes board drawing geometry shared by rendering, animation, hover preview, and click hit-testing.
 SUB ComputeBoardLayout (boardW AS LONG, boardH AS LONG, canvasW AS LONG, canvasH AS LONG, originX AS LONG, originY AS LONG, cellSize AS LONG, headerH AS LONG)
-    DIM AS LONG availW, availH, gridH, gridW, maxCellH, maxCellW
+    DIM AS LONG availW, availH, gridH, gridW, maxCellH, maxCellW, totalH
 
-    headerH = canvasH \ 10
-    IF headerH < UI_BOARD_HEADER_MIN_H THEN headerH = UI_BOARD_HEADER_MIN_H
-    IF headerH > UI_BOARD_HEADER_MAX_H THEN headerH = UI_BOARD_HEADER_MAX_H
-
+    ' Reserve one full cell row above the grid so the preview and falling discs always match board disc size.
     availW = canvasW - UI_BOARD_PAD * 2
-    availH = canvasH - UI_BOARD_PAD * 2 - headerH
+    availH = canvasH - UI_BOARD_PAD * 2
     IF availW < boardW THEN availW = boardW
-    IF availH < boardH THEN availH = boardH
+    IF availH < boardH + 1 THEN availH = boardH + 1
 
     maxCellW = availW \ boardW
-    maxCellH = availH \ boardH
+    maxCellH = availH \ (boardH + 1)
     cellSize = maxCellW
     IF maxCellH < cellSize THEN cellSize = maxCellH
     IF cellSize < 6 THEN cellSize = 6
 
+    headerH = cellSize
     gridW = cellSize * boardW
     gridH = cellSize * boardH
+    totalH = gridH + headerH
     originX = (canvasW - gridW) \ 2
-    originY = headerH + (canvasH - headerH - gridH) \ 2
+    originY = (canvasH - totalH) \ 2 + headerH
 END SUB
 
 ' Maps the current mouse coordinates to a zero-based board column, or GAME_INVALID_MOVE if outside.
@@ -390,17 +387,17 @@ SUB AutoSizeWindowForBoard (boardW AS LONG, boardH AS LONG)
     IF maxFormH < UI_MIN_FORM_H THEN maxFormH = UI_MIN_FORM_H
 
     maxCanvasW = maxFormW - UI_SIDE_PANEL_W - UI_MARGIN * 3 - UI_FRAME_PAD * 2 - UI_BOARD_PAD * 2
-    maxCanvasH = maxFormH - UI_TOP_MENU_H - UI_MARGIN * 2 - UI_FRAME_PAD * 2 - UI_BOARD_PAD * 2 - UI_BOARD_HEADER_MAX_H
+    maxCanvasH = maxFormH - UI_TOP_MENU_H - UI_MARGIN * 2 - UI_FRAME_PAD * 2 - UI_BOARD_PAD * 2
 
     cellW = maxCanvasW \ boardW
-    cellH = maxCanvasH \ boardH
+    cellH = maxCanvasH \ (boardH + 1)
     cellSize = UI_BOARD_CELL_DEFAULT
     IF cellW < cellSize THEN cellSize = cellW
     IF cellH < cellSize THEN cellSize = cellH
     IF cellSize < UI_BOARD_CELL_MIN THEN cellSize = UI_BOARD_CELL_MIN
 
     frameW = boardW * cellSize + UI_BOARD_PAD * 2 + UI_FRAME_PAD * 2
-    frameH = boardH * cellSize + UI_BOARD_HEADER_MAX_H + UI_BOARD_PAD * 2 + UI_FRAME_PAD * 2
+    frameH = (boardH + 1) * cellSize + UI_BOARD_PAD * 2 + UI_FRAME_PAD * 2
 
     formW = UI_MARGIN + frameW + UI_MARGIN + UI_SIDE_PANEL_W + UI_MARGIN
     formH = UI_TOP_MENU_H + UI_MARGIN + frameH + UI_MARGIN
@@ -569,7 +566,7 @@ SUB DrawGameBoard
 
     SHARED Game_State AS Game
 
-    DIM AS LONG boardH, boardW, canvasH, canvasW, cellSize, col, colX, cx, cy, gridH, gridW, headerH, labelW, lastCol, lastRow, originX, originY, previewR, radius, ringIdx, ringR, row, thickness, dotR
+    DIM AS LONG boardH, boardW, canvasH, canvasW, cellSize, col, colX, cx, cy, gridH, gridW, headerH, labelW, lastCol, lastRow, originX, originY, radius, ringIdx, ringR, row, thickness, dotR
     DIM AS _UNSIGNED _BYTE basePlayer, cellVal
     DIM AS _BYTE isWinCell
     DIM labelText AS STRING
@@ -615,9 +612,7 @@ SUB DrawGameBoard
         IF HoverColumn <> HintColumn THEN
             LINE (colX, originY)-(colX + cellSize - 1, originY + gridH - 1), COLOR_BOARD_HOVER, BF
         END IF
-        previewR = radius
-        IF previewR > (headerH - 4) \ 2 THEN previewR = (headerH - 4) \ 2
-        DrawBeveledDisc colX + cellSize \ 2, originY \ 2, previewR, COLOR_HUMAN_BODY, COLOR_HUMAN_RIM, COLOR_HUMAN_HI
+        DrawBeveledDisc colX + cellSize \ 2, originY - headerH \ 2, radius, COLOR_HUMAN_BODY, COLOR_HUMAN_RIM, COLOR_HUMAN_HI
     END IF
 
     ' Draw column number hints in header strip when columns are wide enough
@@ -628,10 +623,10 @@ SUB DrawGameBoard
             IF AnimActive _ORELSE col <> HoverColumn _ORELSE GameBusy _ORELSE Game_IsGameOver(Game_State) THEN
                 IF col = HintColumn _ANDALSO NOT GameBusy _ANDALSO NOT Game_IsGameOver(Game_State) THEN
                     COLOR COLOR_HINT_ACCENT
-                    cy = (originY - _FONTHEIGHT) \ 2 - 3
+                    cy = originY - headerH \ 2 - _FONTHEIGHT \ 2 - 4
                 ELSE
                     COLOR COLOR_COL_LABEL
-                    cy = (originY - _FONTHEIGHT) \ 2
+                    cy = originY - headerH \ 2 - _FONTHEIGHT \ 2
                 END IF
                 labelText = _TOSTR$(col + 1)
                 labelW = _PRINTWIDTH(labelText)
@@ -728,7 +723,7 @@ SUB AnimateDrop (columnIndex AS LONG, targetRow AS LONG, player AS _UNSIGNED _BY
 
     ComputeBoardLayout boardW, boardH, canvasW, canvasH, originX, originY, cellSize, headerH
 
-    startY = originY \ 2
+    startY = originY - headerH \ 2
     targetY = originY + (boardH - 1 - targetRow) * cellSize + cellSize \ 2
     dropRows = boardH - targetRow
     durationMs = 70 + dropRows * 18
