@@ -19,7 +19,7 @@ QB64FLAGS ?= -x -w -e -m -f:OptimizeCppProgram=true
 TEST_QB64FLAGS ?= -x -w -e -m
 TARGET := FourUp$(EXE)
 SOURCE := FourUp.bas
-INCLUDES := FourUpEngine.bi FourUpEngine.bas FourUp.frm $(wildcard InForm/*.bi InForm/*.bm InForm/*.ui InForm/extensions/*.bi InForm/themes/*.uitheme)
+INCLUDES := FourUpEngine.bi FourUpEngine.bm FourUp.frm $(wildcard InForm/*.bi InForm/*.bm InForm/*.ui InForm/extensions/*.bi InForm/themes/*.uitheme)
 ICON := FourUp.ico
 TEST_TARGET := test_main$(EXE)
 TEST_SOURCE := tests/test_main.bas

@@ -35,7 +35,7 @@ DIM Game_State AS Game
 ' This array is the actual game board where (0, 0) is the left-bottom position
 REDIM Game_Board(0 TO 0, 0 TO 0) AS _UNSIGNED _BYTE
 
-''' @brief Resets the game board and prepares state for a fresh game.
+''' @brief Resets the game board, move state, and starting player for a fresh game.
 DECLARE SUB Game_Reset ()
 
 ''' @brief Returns and clears the pending log message produced by the engine.
@@ -51,9 +51,10 @@ DECLARE FUNCTION Game_GetSolverMaxDepth () AS _UNSIGNED _BYTE
 DECLARE SUB Game_SetSolverMaxDepth (depth AS _UNSIGNED _BYTE)
 
 ''' @brief Initializes the game board dimensions, solver depth, and starting player.
-''' @param boardWidth Number of columns; 0 selects GAME_BOARD_DEFAULT_MAX_X + 1.
-''' @param boardHeight Number of rows; 0 selects GAME_BOARD_DEFAULT_MAX_Y + 1.
+''' @param boardWidth Number of columns (1 to 127); 0 selects GAME_BOARD_DEFAULT_MAX_X + 1.
+''' @param boardHeight Number of rows (1 to 255); 0 selects GAME_BOARD_DEFAULT_MAX_Y + 1.
 ''' @param depth Search depth in plies; 0 selects GAME_SOLVER_DEFAULT_DEPTH.
+''' @note Raises _ERR_ILLEGAL_FUNCTION_CALL if boardWidth exceeds 127.
 DECLARE SUB Game_Initialize (boardWidth AS _UNSIGNED _BYTE, boardHeight AS _UNSIGNED _BYTE, depth AS _UNSIGNED _BYTE)
 
 ''' @brief Gets the total number of moves played in the current game.
@@ -62,7 +63,7 @@ DECLARE FUNCTION Game_GetMoves () AS _UNSIGNED INTEGER
 
 ''' @brief Checks whether a disc can be dropped into the specified column.
 ''' @param columnIndex Zero-based column index.
-''' @return _TRUE if the top cell of the column is empty, otherwise _FALSE.
+''' @return _TRUE if the column is in range and its top cell is empty, otherwise _FALSE.
 DECLARE FUNCTION Game_IsValidMove (columnIndex AS _UNSIGNED _BYTE) AS _BYTE
 
 ''' @brief Checks whether all columns on the board are completely filled.
@@ -70,8 +71,9 @@ DECLARE FUNCTION Game_IsValidMove (columnIndex AS _UNSIGNED _BYTE) AS _BYTE
 DECLARE FUNCTION Game_IsBoardFull () AS _BYTE
 
 ''' @brief Finds the winning player if four consecutive discs align.
-''' @param markSpots _TRUE to add GAME_BOARD_PLAYER_WIN_OFFSET to the four winning cells, otherwise _FALSE.
+''' @param markSpots _TRUE to mark the four winning cells with GAME_BOARD_PLAYER_WIN_OFFSET, otherwise _FALSE.
 ''' @return GAME_BOARD_PLAYER_O, GAME_BOARD_PLAYER_X, or GAME_BOARD_PLAYER_NONE.
+''' @note Idempotent when called again after winning cells have already been marked.
 DECLARE FUNCTION Game_GetWinner (markSpots AS _BYTE) AS _UNSIGNED _BYTE
 
 ''' @brief Drops a disc for the current player into the specified column and switches turns.

@@ -7,11 +7,23 @@ $INCLUDEONCE
 
 '$INCLUDE:'FourUpEngine.bi'
 
-''' @brief Resets the game board and prepares state for a fresh game.
+CONST __GAME_MAX_BOARD_WIDTH~%% = 127~%%
+CONST __GAME_CONNECT_COUNT& = 4&
+CONST __GAME_SOLVER_WIN_SCORE& = GAME_SOLVER_INFINITY - 256&
+CONST __GAME_WINDOW_ONE& = 1&
+CONST __GAME_WINDOW_TWO& = 4&
+CONST __GAME_WINDOW_THREE& = 25&
+CONST __GAME_CENTER_BONUS& = 3&
+
+REDIM __Game_ColHeights(0 TO 0) AS LONG
+REDIM __Game_MoveOrder(0 TO 0) AS LONG
+
+''' @brief Resets the game board, move state, and starting player for a fresh game.
 SUB Game_Reset ()
     SHARED Game_State AS Game
     SHARED Game_Board() AS _UNSIGNED _BYTE
 
+    Game_State.player = GAME_BOARD_PLAYER_O
     Game_State.moveHistory = _STR_EMPTY
     Game_State.moves = 0
     REDIM Game_Board(0 TO Game_State.boardMaxX, 0 TO Game_State.boardMaxY) AS _UNSIGNED _BYTE
@@ -53,13 +65,14 @@ SUB Game_SetSolverMaxDepth (depth AS _UNSIGNED _BYTE)
 END SUB
 
 ''' @brief Initializes the game board dimensions, solver depth, and starting player.
-''' @param boardWidth Number of columns; 0 selects GAME_BOARD_DEFAULT_MAX_X + 1.
-''' @param boardHeight Number of rows; 0 selects GAME_BOARD_DEFAULT_MAX_Y + 1.
+''' @param boardWidth Number of columns (1 to 127); 0 selects GAME_BOARD_DEFAULT_MAX_X + 1.
+''' @param boardHeight Number of rows (1 to 255); 0 selects GAME_BOARD_DEFAULT_MAX_Y + 1.
 ''' @param depth Search depth in plies; 0 selects GAME_SOLVER_DEFAULT_DEPTH.
+''' @note Raises _ERR_ILLEGAL_FUNCTION_CALL if boardWidth exceeds 127.
 SUB Game_Initialize (boardWidth AS _UNSIGNED _BYTE, boardHeight AS _UNSIGNED _BYTE, depth AS _UNSIGNED _BYTE)
     SHARED Game_State AS Game
 
-    Game_State.player = GAME_BOARD_PLAYER_O
+    IF boardWidth > __GAME_MAX_BOARD_WIDTH THEN ERROR _ERR_ILLEGAL_FUNCTION_CALL
 
     IF boardWidth > 0 THEN
         Game_State.boardMaxX = boardWidth - 1
@@ -87,11 +100,12 @@ END FUNCTION
 
 ''' @brief Checks whether a disc can be dropped into the specified column.
 ''' @param columnIndex Zero-based column index.
-''' @return _TRUE if the top cell of the column is empty, otherwise _FALSE.
+''' @return _TRUE if the column is in range and its top cell is empty, otherwise _FALSE.
 FUNCTION Game_IsValidMove (columnIndex AS _UNSIGNED _BYTE) AS _BYTE
     SHARED Game_State AS Game
     SHARED Game_Board() AS _UNSIGNED _BYTE
 
+    IF columnIndex > Game_State.boardMaxX THEN EXIT FUNCTION
     Game_IsValidMove = (Game_Board(columnIndex, Game_State.boardMaxY) = GAME_BOARD_PLAYER_NONE)
 END FUNCTION
 
@@ -111,26 +125,44 @@ FUNCTION Game_IsBoardFull () AS _BYTE
     Game_IsBoardFull = _TRUE
 END FUNCTION
 
-''' @brief Finds the winning player if four consecutive discs align.
-''' @param markSpots _TRUE to add GAME_BOARD_PLAYER_WIN_OFFSET to the four winning cells, otherwise _FALSE.
+''' @brief Normalizes a player or marked-winning cell value to its base player constant.
+''' @param cellValue Cell constant read from Game_Board.
 ''' @return GAME_BOARD_PLAYER_O, GAME_BOARD_PLAYER_X, or GAME_BOARD_PLAYER_NONE.
+FUNCTION __Game_NormalizePlayer (cellValue AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
+    IF cellValue = GAME_BOARD_PLAYER_O _ORELSE cellValue = GAME_BOARD_PLAYER_O_WIN THEN
+        __Game_NormalizePlayer = GAME_BOARD_PLAYER_O
+    ELSEIF cellValue = GAME_BOARD_PLAYER_X _ORELSE cellValue = GAME_BOARD_PLAYER_X_WIN THEN
+        __Game_NormalizePlayer = GAME_BOARD_PLAYER_X
+    ELSE
+        __Game_NormalizePlayer = GAME_BOARD_PLAYER_NONE
+    END IF
+END FUNCTION
+
+''' @brief Finds the winning player if four consecutive discs align.
+''' @param markSpots _TRUE to mark the four winning cells with GAME_BOARD_PLAYER_WIN_OFFSET, otherwise _FALSE.
+''' @return GAME_BOARD_PLAYER_O, GAME_BOARD_PLAYER_X, or GAME_BOARD_PLAYER_NONE.
+''' @note Idempotent when called again after winning cells have already been marked.
 FUNCTION Game_GetWinner (markSpots AS _BYTE) AS _UNSIGNED _BYTE
     SHARED Game_State AS Game
     SHARED Game_Board() AS _UNSIGNED _BYTE
 
-    DIM AS LONG columnIndex, rowIndex
-    DIM AS _UNSIGNED _BYTE cell, winCell
+    DIM AS LONG columnIndex, rowIndex, maxX, maxY
+    DIM AS _UNSIGNED _BYTE basePlayer, cell, winCell
+
+    maxX = Game_State.boardMaxX
+    maxY = Game_State.boardMaxY
 
     ' Check horizontally (-)
-    FOR rowIndex = 0 TO Game_State.boardMaxY
-        FOR columnIndex = 0 TO Game_State.boardMaxX - 3
+    FOR rowIndex = 0 TO maxY
+        FOR columnIndex = 0 TO maxX - 3
             cell = Game_Board(columnIndex, rowIndex)
             IF cell <> GAME_BOARD_PLAYER_NONE THEN
                 IF cell = Game_Board(columnIndex + 1, rowIndex) _ANDALSO cell = Game_Board(columnIndex + 2, rowIndex) _ANDALSO cell = Game_Board(columnIndex + 3, rowIndex) THEN
-                    Game_GetWinner = cell
+                    basePlayer = __Game_NormalizePlayer(cell)
+                    Game_GetWinner = basePlayer
 
                     IF markSpots THEN
-                        winCell = cell + GAME_BOARD_PLAYER_WIN_OFFSET
+                        winCell = basePlayer + GAME_BOARD_PLAYER_WIN_OFFSET
                         Game_Board(columnIndex, rowIndex) = winCell
                         Game_Board(columnIndex + 1, rowIndex) = winCell
                         Game_Board(columnIndex + 2, rowIndex) = winCell
@@ -144,15 +176,16 @@ FUNCTION Game_GetWinner (markSpots AS _BYTE) AS _UNSIGNED _BYTE
     NEXT rowIndex
 
     ' Check vertically (|)
-    FOR columnIndex = 0 TO Game_State.boardMaxX
-        FOR rowIndex = 0 TO Game_State.boardMaxY - 3
+    FOR columnIndex = 0 TO maxX
+        FOR rowIndex = 0 TO maxY - 3
             cell = Game_Board(columnIndex, rowIndex)
             IF cell <> GAME_BOARD_PLAYER_NONE THEN
                 IF cell = Game_Board(columnIndex, rowIndex + 1) _ANDALSO cell = Game_Board(columnIndex, rowIndex + 2) _ANDALSO cell = Game_Board(columnIndex, rowIndex + 3) THEN
-                    Game_GetWinner = cell
+                    basePlayer = __Game_NormalizePlayer(cell)
+                    Game_GetWinner = basePlayer
 
                     IF markSpots THEN
-                        winCell = cell + GAME_BOARD_PLAYER_WIN_OFFSET
+                        winCell = basePlayer + GAME_BOARD_PLAYER_WIN_OFFSET
                         Game_Board(columnIndex, rowIndex) = winCell
                         Game_Board(columnIndex, rowIndex + 1) = winCell
                         Game_Board(columnIndex, rowIndex + 2) = winCell
@@ -166,15 +199,16 @@ FUNCTION Game_GetWinner (markSpots AS _BYTE) AS _UNSIGNED _BYTE
     NEXT columnIndex
 
     ' Check diagonally (/)
-    FOR rowIndex = 0 TO Game_State.boardMaxY - 3
-        FOR columnIndex = 0 TO Game_State.boardMaxX - 3
+    FOR rowIndex = 0 TO maxY - 3
+        FOR columnIndex = 0 TO maxX - 3
             cell = Game_Board(columnIndex, rowIndex)
             IF cell <> GAME_BOARD_PLAYER_NONE THEN
                 IF cell = Game_Board(columnIndex + 1, rowIndex + 1) _ANDALSO cell = Game_Board(columnIndex + 2, rowIndex + 2) _ANDALSO cell = Game_Board(columnIndex + 3, rowIndex + 3) THEN
-                    Game_GetWinner = cell
+                    basePlayer = __Game_NormalizePlayer(cell)
+                    Game_GetWinner = basePlayer
 
                     IF markSpots THEN
-                        winCell = cell + GAME_BOARD_PLAYER_WIN_OFFSET
+                        winCell = basePlayer + GAME_BOARD_PLAYER_WIN_OFFSET
                         Game_Board(columnIndex, rowIndex) = winCell
                         Game_Board(columnIndex + 1, rowIndex + 1) = winCell
                         Game_Board(columnIndex + 2, rowIndex + 2) = winCell
@@ -188,15 +222,16 @@ FUNCTION Game_GetWinner (markSpots AS _BYTE) AS _UNSIGNED _BYTE
     NEXT rowIndex
 
     ' Check diagonally (\)
-    FOR rowIndex = 0 TO Game_State.boardMaxY - 3
-        FOR columnIndex = Game_State.boardMaxX TO 3 STEP -1
+    FOR rowIndex = 0 TO maxY - 3
+        FOR columnIndex = maxX TO 3 STEP -1
             cell = Game_Board(columnIndex, rowIndex)
             IF cell <> GAME_BOARD_PLAYER_NONE THEN
                 IF cell = Game_Board(columnIndex - 1, rowIndex + 1) _ANDALSO cell = Game_Board(columnIndex - 2, rowIndex + 2) _ANDALSO cell = Game_Board(columnIndex - 3, rowIndex + 3) THEN
-                    Game_GetWinner = cell
+                    basePlayer = __Game_NormalizePlayer(cell)
+                    Game_GetWinner = basePlayer
 
                     IF markSpots THEN
-                        winCell = cell + GAME_BOARD_PLAYER_WIN_OFFSET
+                        winCell = basePlayer + GAME_BOARD_PLAYER_WIN_OFFSET
                         Game_Board(columnIndex, rowIndex) = winCell
                         Game_Board(columnIndex - 1, rowIndex + 1) = winCell
                         Game_Board(columnIndex - 2, rowIndex + 2) = winCell
@@ -300,109 +335,437 @@ FUNCTION Game_GetOpponent (player AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
     END IF
 END FUNCTION
 
-''' @brief Evaluates a four-cell line for the given player relative to the opponent.
-''' @param player Player being scored.
-''' @param opponent Opposing player.
-''' @param cellA First cell value in the line.
-''' @param cellB Second cell value in the line.
-''' @param cellC Third cell value in the line.
-''' @param cellD Fourth cell value in the line.
-''' @return Positive when player has more discs in the line, negative when opponent does, otherwise 0.
-FUNCTION __Game_EvaluateLine (player AS _UNSIGNED _BYTE, opponent AS _UNSIGNED _BYTE, cellA AS _UNSIGNED _BYTE, cellB AS _UNSIGNED _BYTE, cellC AS _UNSIGNED _BYTE, cellD AS _UNSIGNED _BYTE) AS LONG
-    DIM AS LONG playerCount, opponentCount
+''' @brief Builds solver column heights and center-first move ordering from the current board.
+''' @return Total number of discs counted from the column heights.
+FUNCTION __Game_PrepareSolverState () AS LONG
+    SHARED Game_State AS Game
+    SHARED Game_Board() AS _UNSIGNED _BYTE
+    SHARED __Game_ColHeights() AS LONG
+    SHARED __Game_MoveOrder() AS LONG
 
-    IF player = cellA THEN playerCount = 1
-    IF player = cellB THEN playerCount = playerCount + 1
-    IF player = cellC THEN playerCount = playerCount + 1
-    IF player = cellD THEN playerCount = playerCount + 1
+    DIM AS LONG centerCol, colDist, colHeight, columnIndex, discCount, maxX, maxY, orderIdx, rowIndex
 
-    IF opponent = cellA THEN opponentCount = 1
-    IF opponent = cellB THEN opponentCount = opponentCount + 1
-    IF opponent = cellC THEN opponentCount = opponentCount + 1
-    IF opponent = cellD THEN opponentCount = opponentCount + 1
+    maxX = Game_State.boardMaxX
+    maxY = Game_State.boardMaxY
 
-    __Game_EvaluateLine = playerCount - opponentCount
+    REDIM __Game_ColHeights(0 TO maxX) AS LONG
+    REDIM __Game_MoveOrder(0 TO maxX) AS LONG
+
+    FOR columnIndex = 0 TO maxX
+        colHeight = 0
+        FOR rowIndex = maxY TO 0 STEP -1
+            IF Game_Board(columnIndex, rowIndex) <> GAME_BOARD_PLAYER_NONE THEN
+                colHeight = rowIndex + 1
+                EXIT FOR
+            END IF
+        NEXT rowIndex
+
+        __Game_ColHeights(columnIndex) = colHeight
+        discCount = discCount + colHeight
+    NEXT columnIndex
+
+    centerCol = maxX \ 2
+    __Game_MoveOrder(0) = centerCol
+    orderIdx = 1
+    colDist = 1
+
+    WHILE orderIdx <= maxX
+        IF centerCol - colDist >= 0 THEN
+            __Game_MoveOrder(orderIdx) = centerCol - colDist
+            orderIdx = orderIdx + 1
+        END IF
+
+        IF centerCol + colDist <= maxX _ANDALSO orderIdx <= maxX THEN
+            __Game_MoveOrder(orderIdx) = centerCol + colDist
+            orderIdx = orderIdx + 1
+        END IF
+
+        colDist = colDist + 1
+    WEND
+
+    __Game_PrepareSolverState = discCount
 END FUNCTION
 
-''' @brief Evaluates the board by summing line scores across all four-cell alignments.
+''' @brief Checks whether the disc placed at (columnIndex, rowIndex) forms a winning line of four.
+''' @param columnIndex Zero-based column index of the placed disc.
+''' @param rowIndex Zero-based row index of the placed disc.
+''' @param player Player identifier stored at (columnIndex, rowIndex).
+''' @return _TRUE if four or more consecutive discs belong to player through this cell, otherwise _FALSE.
+FUNCTION __Game_IsWinningMove (columnIndex AS LONG, rowIndex AS LONG, player AS _UNSIGNED _BYTE) AS _BYTE
+    SHARED Game_State AS Game
+    SHARED Game_Board() AS _UNSIGNED _BYTE
+
+    DIM AS LONG col, count, maxX, maxY, row
+
+    maxX = Game_State.boardMaxX
+    maxY = Game_State.boardMaxY
+
+    ' Vertical check (only downward since the new disc sits at the top of its column)
+    IF rowIndex >= 3 THEN
+        IF Game_Board(columnIndex, rowIndex - 1) = player _ANDALSO Game_Board(columnIndex, rowIndex - 2) = player _ANDALSO Game_Board(columnIndex, rowIndex - 3) = player THEN
+            __Game_IsWinningMove = _TRUE
+            EXIT FUNCTION
+        END IF
+    END IF
+
+    ' Horizontal check (-)
+    count = 1
+    col = columnIndex - 1
+    WHILE col >= 0 _ANDALSO Game_Board(col, rowIndex) = player
+        count = count + 1
+        col = col - 1
+    WEND
+
+    col = columnIndex + 1
+    WHILE col <= maxX _ANDALSO Game_Board(col, rowIndex) = player
+        count = count + 1
+        col = col + 1
+    WEND
+
+    IF count >= __GAME_CONNECT_COUNT THEN
+        __Game_IsWinningMove = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    ' Diagonal check (/)
+    count = 1
+    col = columnIndex - 1
+    row = rowIndex - 1
+    WHILE col >= 0 _ANDALSO row >= 0 _ANDALSO Game_Board(col, row) = player
+        count = count + 1
+        col = col - 1
+        row = row - 1
+    WEND
+
+    col = columnIndex + 1
+    row = rowIndex + 1
+    WHILE col <= maxX _ANDALSO row <= maxY _ANDALSO Game_Board(col, row) = player
+        count = count + 1
+        col = col + 1
+        row = row + 1
+    WEND
+
+    IF count >= __GAME_CONNECT_COUNT THEN
+        __Game_IsWinningMove = _TRUE
+        EXIT FUNCTION
+    END IF
+
+    ' Diagonal check (\)
+    count = 1
+    col = columnIndex - 1
+    row = rowIndex + 1
+    WHILE col >= 0 _ANDALSO row <= maxY _ANDALSO Game_Board(col, row) = player
+        count = count + 1
+        col = col - 1
+        row = row + 1
+    WEND
+
+    col = columnIndex + 1
+    row = rowIndex - 1
+    WHILE col <= maxX _ANDALSO row >= 0 _ANDALSO Game_Board(col, row) = player
+        count = count + 1
+        col = col + 1
+        row = row - 1
+    WEND
+
+    IF count >= __GAME_CONNECT_COUNT THEN __Game_IsWinningMove = _TRUE
+END FUNCTION
+
+''' @brief Evaluates the board by scoring unblocked four-cell windows and center-column control.
 ''' @param player Player for whom to score the board.
 ''' @return Net heuristic board score relative to the opponent.
 FUNCTION __Game_EvaluateBoard (player AS _UNSIGNED _BYTE) AS LONG
     SHARED Game_State AS Game
     SHARED Game_Board() AS _UNSIGNED _BYTE
 
-    DIM AS LONG columnIndex, rowIndex, score
-    DIM opponent AS _UNSIGNED _BYTE
+    DIM AS LONG centerCol, columnIndex, maxX, maxY, opponentCount, playerCount, rowIndex, score
+    DIM AS _UNSIGNED _BYTE cellValue, opponent
 
+    maxX = Game_State.boardMaxX
+    maxY = Game_State.boardMaxY
     opponent = Game_GetOpponent(player)
 
-    ' Check horizontally (-)
-    FOR rowIndex = 0 TO Game_State.boardMaxY
-        FOR columnIndex = 0 TO Game_State.boardMaxX - 3
-            score = score + __Game_EvaluateLine(player, opponent, Game_Board(columnIndex, rowIndex), Game_Board(columnIndex + 1, rowIndex), Game_Board(columnIndex + 2, rowIndex), Game_Board(columnIndex + 3, rowIndex))
+    ' Favor discs in the center column since they participate in the most alignments
+    centerCol = maxX \ 2
+    FOR rowIndex = 0 TO maxY
+        cellValue = Game_Board(centerCol, rowIndex)
+        IF cellValue = player THEN
+            score = score + __GAME_CENTER_BONUS
+        ELSEIF cellValue = opponent THEN
+            score = score - __GAME_CENTER_BONUS
+        END IF
+    NEXT rowIndex
+
+    ' Horizontal windows (-)
+    FOR rowIndex = 0 TO maxY
+        FOR columnIndex = 0 TO maxX - 3
+            playerCount = 0
+            opponentCount = 0
+
+            cellValue = Game_Board(columnIndex, rowIndex)
+            IF cellValue = player THEN
+                playerCount = 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = 1
+            END IF
+
+            cellValue = Game_Board(columnIndex + 1, rowIndex)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            cellValue = Game_Board(columnIndex + 2, rowIndex)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            cellValue = Game_Board(columnIndex + 3, rowIndex)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            IF opponentCount = 0 THEN
+                IF playerCount = 3 THEN
+                    score = score + __GAME_WINDOW_THREE
+                ELSEIF playerCount = 2 THEN
+                    score = score + __GAME_WINDOW_TWO
+                ELSEIF playerCount = 1 THEN
+                    score = score + __GAME_WINDOW_ONE
+                END IF
+            ELSEIF playerCount = 0 THEN
+                IF opponentCount = 3 THEN
+                    score = score - __GAME_WINDOW_THREE
+                ELSEIF opponentCount = 2 THEN
+                    score = score - __GAME_WINDOW_TWO
+                ELSEIF opponentCount = 1 THEN
+                    score = score - __GAME_WINDOW_ONE
+                END IF
+            END IF
         NEXT columnIndex
     NEXT rowIndex
 
-    ' Check vertically (|)
-    FOR columnIndex = 0 TO Game_State.boardMaxX
-        FOR rowIndex = 0 TO Game_State.boardMaxY - 3
-            score = score + __Game_EvaluateLine(player, opponent, Game_Board(columnIndex, rowIndex), Game_Board(columnIndex, rowIndex + 1), Game_Board(columnIndex, rowIndex + 2), Game_Board(columnIndex, rowIndex + 3))
+    ' Vertical windows (|)
+    FOR columnIndex = 0 TO maxX
+        FOR rowIndex = 0 TO maxY - 3
+            playerCount = 0
+            opponentCount = 0
+
+            cellValue = Game_Board(columnIndex, rowIndex)
+            IF cellValue = player THEN
+                playerCount = 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = 1
+            END IF
+
+            cellValue = Game_Board(columnIndex, rowIndex + 1)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            cellValue = Game_Board(columnIndex, rowIndex + 2)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            cellValue = Game_Board(columnIndex, rowIndex + 3)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            IF opponentCount = 0 THEN
+                IF playerCount = 3 THEN
+                    score = score + __GAME_WINDOW_THREE
+                ELSEIF playerCount = 2 THEN
+                    score = score + __GAME_WINDOW_TWO
+                ELSEIF playerCount = 1 THEN
+                    score = score + __GAME_WINDOW_ONE
+                END IF
+            ELSEIF playerCount = 0 THEN
+                IF opponentCount = 3 THEN
+                    score = score - __GAME_WINDOW_THREE
+                ELSEIF opponentCount = 2 THEN
+                    score = score - __GAME_WINDOW_TWO
+                ELSEIF opponentCount = 1 THEN
+                    score = score - __GAME_WINDOW_ONE
+                END IF
+            END IF
         NEXT rowIndex
     NEXT columnIndex
 
-    ' Check diagonally (/)
-    FOR rowIndex = 0 TO Game_State.boardMaxY - 3
-        FOR columnIndex = 0 TO Game_State.boardMaxX - 3
-            score = score + __Game_EvaluateLine(player, opponent, Game_Board(columnIndex, rowIndex), Game_Board(columnIndex + 1, rowIndex + 1), Game_Board(columnIndex + 2, rowIndex + 2), Game_Board(columnIndex + 3, rowIndex + 3))
+    ' Diagonal windows (/)
+    FOR rowIndex = 0 TO maxY - 3
+        FOR columnIndex = 0 TO maxX - 3
+            playerCount = 0
+            opponentCount = 0
+
+            cellValue = Game_Board(columnIndex, rowIndex)
+            IF cellValue = player THEN
+                playerCount = 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = 1
+            END IF
+
+            cellValue = Game_Board(columnIndex + 1, rowIndex + 1)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            cellValue = Game_Board(columnIndex + 2, rowIndex + 2)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            cellValue = Game_Board(columnIndex + 3, rowIndex + 3)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            IF opponentCount = 0 THEN
+                IF playerCount = 3 THEN
+                    score = score + __GAME_WINDOW_THREE
+                ELSEIF playerCount = 2 THEN
+                    score = score + __GAME_WINDOW_TWO
+                ELSEIF playerCount = 1 THEN
+                    score = score + __GAME_WINDOW_ONE
+                END IF
+            ELSEIF playerCount = 0 THEN
+                IF opponentCount = 3 THEN
+                    score = score - __GAME_WINDOW_THREE
+                ELSEIF opponentCount = 2 THEN
+                    score = score - __GAME_WINDOW_TWO
+                ELSEIF opponentCount = 1 THEN
+                    score = score - __GAME_WINDOW_ONE
+                END IF
+            END IF
         NEXT columnIndex
     NEXT rowIndex
 
-    ' Check diagonally (\)
-    FOR rowIndex = 0 TO Game_State.boardMaxY - 3
-        FOR columnIndex = Game_State.boardMaxX TO 3 STEP -1
-            score = score + __Game_EvaluateLine(player, opponent, Game_Board(columnIndex, rowIndex), Game_Board(columnIndex - 1, rowIndex + 1), Game_Board(columnIndex - 2, rowIndex + 2), Game_Board(columnIndex - 3, rowIndex + 3))
+    ' Diagonal windows (\)
+    FOR rowIndex = 0 TO maxY - 3
+        FOR columnIndex = maxX TO 3 STEP -1
+            playerCount = 0
+            opponentCount = 0
+
+            cellValue = Game_Board(columnIndex, rowIndex)
+            IF cellValue = player THEN
+                playerCount = 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = 1
+            END IF
+
+            cellValue = Game_Board(columnIndex - 1, rowIndex + 1)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            cellValue = Game_Board(columnIndex - 2, rowIndex + 2)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            cellValue = Game_Board(columnIndex - 3, rowIndex + 3)
+            IF cellValue = player THEN
+                playerCount = playerCount + 1
+            ELSEIF cellValue = opponent THEN
+                opponentCount = opponentCount + 1
+            END IF
+
+            IF opponentCount = 0 THEN
+                IF playerCount = 3 THEN
+                    score = score + __GAME_WINDOW_THREE
+                ELSEIF playerCount = 2 THEN
+                    score = score + __GAME_WINDOW_TWO
+                ELSEIF playerCount = 1 THEN
+                    score = score + __GAME_WINDOW_ONE
+                END IF
+            ELSEIF playerCount = 0 THEN
+                IF opponentCount = 3 THEN
+                    score = score - __GAME_WINDOW_THREE
+                ELSEIF opponentCount = 2 THEN
+                    score = score - __GAME_WINDOW_TWO
+                ELSEIF opponentCount = 1 THEN
+                    score = score - __GAME_WINDOW_ONE
+                END IF
+            END IF
         NEXT columnIndex
     NEXT rowIndex
 
     __Game_EvaluateBoard = score
 END FUNCTION
 
-''' @brief Searches the game tree using Negamax with alpha-beta pruning.
+''' @brief Searches the game tree using Negamax with alpha-beta pruning, O(1) heights, and center-first ordering.
 ''' @param depth Remaining search depth in plies.
 ''' @param alphaScore Lower bound of the search window.
 ''' @param betaScore Upper bound of the search window.
 ''' @param player Player to move at the current search node.
-''' @return Heuristic or terminal score from player's perspective.
-FUNCTION __Game_NegamaxAlphaBeta (depth AS _UNSIGNED _BYTE, alphaScore AS LONG, betaScore AS LONG, player AS _UNSIGNED _BYTE) AS LONG
+''' @param discCount Total number of discs currently on the board.
+''' @param maxCells Total number of cells on the board.
+''' @return Heuristic or depth-adjusted terminal score from player's perspective.
+FUNCTION __Game_NegamaxAlphaBeta (depth AS _UNSIGNED _BYTE, alphaScore AS LONG, betaScore AS LONG, player AS _UNSIGNED _BYTE, discCount AS LONG, maxCells AS LONG) AS LONG
     SHARED Game_State AS Game
+    SHARED Game_Board() AS _UNSIGNED _BYTE
+    SHARED __Game_ColHeights() AS LONG
+    SHARED __Game_MoveOrder() AS LONG
 
-    DIM AS LONG bestScore, columnIndex, score
-    DIM winner AS _UNSIGNED _BYTE
+    DIM AS LONG bestScore, columnIndex, maxX, maxY, orderIdx, rowIndex, score
+    DIM opponent AS _UNSIGNED _BYTE
 
-    ' Terminal condition: return winning or losing score immediately
-    winner = Game_GetWinner(_FALSE)
-    IF winner <> GAME_BOARD_PLAYER_NONE THEN
-        IF winner = player THEN
-            __Game_NegamaxAlphaBeta = GAME_SOLVER_INFINITY
-        ELSE
-            __Game_NegamaxAlphaBeta = -GAME_SOLVER_INFINITY
-        END IF
-
+    IF discCount >= maxCells THEN
+        __Game_NegamaxAlphaBeta = 0
         EXIT FUNCTION
     END IF
 
-    ' Terminal condition: evaluate position at depth limit or full board
-    IF depth = 0 _ORELSE Game_IsBoardFull THEN
+    IF depth = 0 THEN
         __Game_NegamaxAlphaBeta = __Game_EvaluateBoard(player)
         EXIT FUNCTION
     END IF
 
+    maxX = Game_State.boardMaxX
+    maxY = Game_State.boardMaxY
+    opponent = Game_GetOpponent(player)
     bestScore = -GAME_SOLVER_INFINITY
 
-    FOR columnIndex = 0 TO Game_State.boardMaxX
-        IF __Game_MakeMove(columnIndex, player) THEN
-            score = -__Game_NegamaxAlphaBeta(depth - 1, -betaScore, -alphaScore, Game_GetOpponent(player))
-            __Game_UndoColumnMove columnIndex
+    FOR orderIdx = 0 TO maxX
+        columnIndex = __Game_MoveOrder(orderIdx)
+        rowIndex = __Game_ColHeights(columnIndex)
+
+        IF rowIndex <= maxY THEN
+            Game_Board(columnIndex, rowIndex) = player
+            __Game_ColHeights(columnIndex) = rowIndex + 1
+
+            IF __Game_IsWinningMove(columnIndex, rowIndex, player) THEN
+                Game_Board(columnIndex, rowIndex) = GAME_BOARD_PLAYER_NONE
+                __Game_ColHeights(columnIndex) = rowIndex
+                __Game_NegamaxAlphaBeta = __GAME_SOLVER_WIN_SCORE + depth
+                EXIT FUNCTION
+            END IF
+
+            score = -__Game_NegamaxAlphaBeta(depth - 1, -betaScore, -alphaScore, opponent, discCount + 1, maxCells)
+
+            Game_Board(columnIndex, rowIndex) = GAME_BOARD_PLAYER_NONE
+            __Game_ColHeights(columnIndex) = rowIndex
 
             IF score > bestScore THEN bestScore = score
 
@@ -410,7 +773,7 @@ FUNCTION __Game_NegamaxAlphaBeta (depth AS _UNSIGNED _BYTE, alphaScore AS LONG, 
             IF score > alphaScore THEN alphaScore = score
             IF alphaScore >= betaScore THEN EXIT FOR
         END IF
-    NEXT columnIndex
+    NEXT orderIdx
 
     __Game_NegamaxAlphaBeta = bestScore
 END FUNCTION
@@ -421,59 +784,78 @@ END FUNCTION
 ''' @note Records solver diagnostics in Game_State.engineLog.
 FUNCTION Game_GetBestMove (player AS _UNSIGNED _BYTE) AS _UNSIGNED _BYTE
     SHARED Game_State AS Game
+    SHARED Game_Board() AS _UNSIGNED _BYTE
+    SHARED __Game_ColHeights() AS LONG
+    SHARED __Game_MoveOrder() AS LONG
 
-    DIM AS LONG bestScore, columnIndex, score
-    DIM AS _UNSIGNED _BYTE bestMove, lastValidMove, opponent
+    DIM AS LONG bestScore, columnIndex, discCount, maxCells, maxX, maxY, orderIdx, rowIndex, score
+    DIM AS _UNSIGNED _BYTE bestMove, opponent, searchDepth
+    DIM foundMove AS _BYTE
 
+    maxX = Game_State.boardMaxX
+    maxY = Game_State.boardMaxY
+    maxCells = (maxX + 1) * (maxY + 1)
     opponent = Game_GetOpponent(player)
+    discCount = __Game_PrepareSolverState
 
-    ' Check immediate winning moves first to avoid costly Negamax search
-    FOR columnIndex = 0 TO Game_State.boardMaxX
-        IF __Game_MakeMove(columnIndex, player) THEN
-            IF Game_GetWinner(_FALSE) = player THEN
-                __Game_UndoColumnMove columnIndex
+    ' Check immediate winning moves first in center-first order
+    FOR orderIdx = 0 TO maxX
+        columnIndex = __Game_MoveOrder(orderIdx)
+        rowIndex = __Game_ColHeights(columnIndex)
+
+        IF rowIndex <= maxY THEN
+            Game_Board(columnIndex, rowIndex) = player
+            IF __Game_IsWinningMove(columnIndex, rowIndex, player) THEN
+                Game_Board(columnIndex, rowIndex) = GAME_BOARD_PLAYER_NONE
                 Game_GetBestMove = columnIndex
                 Game_State.engineLog = "Winning move: " + _TOSTR$(columnIndex + 1)
                 EXIT FUNCTION
             END IF
-
-            __Game_UndoColumnMove columnIndex
+            Game_Board(columnIndex, rowIndex) = GAME_BOARD_PLAYER_NONE
         END IF
-    NEXT columnIndex
+    NEXT orderIdx
 
     ' Next block immediate winning moves for the opponent
-    FOR columnIndex = 0 TO Game_State.boardMaxX
-        IF __Game_MakeMove(columnIndex, opponent) THEN
-            IF Game_GetWinner(_FALSE) = opponent THEN
-                __Game_UndoColumnMove columnIndex
+    FOR orderIdx = 0 TO maxX
+        columnIndex = __Game_MoveOrder(orderIdx)
+        rowIndex = __Game_ColHeights(columnIndex)
+
+        IF rowIndex <= maxY THEN
+            Game_Board(columnIndex, rowIndex) = opponent
+            IF __Game_IsWinningMove(columnIndex, rowIndex, opponent) THEN
+                Game_Board(columnIndex, rowIndex) = GAME_BOARD_PLAYER_NONE
                 Game_GetBestMove = columnIndex
                 Game_State.engineLog = "Defending move: " + _TOSTR$(columnIndex + 1)
                 EXIT FUNCTION
             END IF
-
-            __Game_UndoColumnMove columnIndex
+            Game_Board(columnIndex, rowIndex) = GAME_BOARD_PLAYER_NONE
         END IF
-    NEXT columnIndex
+    NEXT orderIdx
 
-    ' Fall back to full Negamax search
+    ' Fall back to full Negamax search with center-first move ordering
+    IF Game_State.solverMaxDepth > 1 THEN searchDepth = Game_State.solverMaxDepth - 1
     bestScore = -GAME_SOLVER_INFINITY
 
-    FOR columnIndex = 0 TO Game_State.boardMaxX
-        IF __Game_MakeMove(columnIndex, player) THEN
-            lastValidMove = columnIndex
+    FOR orderIdx = 0 TO maxX
+        columnIndex = __Game_MoveOrder(orderIdx)
+        rowIndex = __Game_ColHeights(columnIndex)
 
-            score = -__Game_NegamaxAlphaBeta(Game_State.solverMaxDepth - 1, -GAME_SOLVER_INFINITY, -bestScore, opponent)
-            Game_State.engineLog = "Score (" + _TOSTR$(columnIndex + 1) + "): " + _TOSTR$(score)
-            __Game_UndoColumnMove columnIndex
+        IF rowIndex <= maxY THEN
+            Game_Board(columnIndex, rowIndex) = player
+            __Game_ColHeights(columnIndex) = rowIndex + 1
 
-            IF score > bestScore THEN
+            score = -__Game_NegamaxAlphaBeta(searchDepth, -GAME_SOLVER_INFINITY, -bestScore, opponent, discCount + 1, maxCells)
+
+            Game_Board(columnIndex, rowIndex) = GAME_BOARD_PLAYER_NONE
+            __Game_ColHeights(columnIndex) = rowIndex
+
+            IF NOT foundMove _ORELSE score > bestScore THEN
+                foundMove = _TRUE
                 bestScore = score
                 bestMove = columnIndex
             END IF
         END IF
-    NEXT columnIndex
-
-    IF NOT Game_IsValidMove(bestMove) THEN bestMove = lastValidMove
+    NEXT orderIdx
 
     Game_State.engineLog = "Best move: " + _TOSTR$(bestMove + 1)
     Game_GetBestMove = bestMove
